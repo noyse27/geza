@@ -38,3 +38,6 @@ export type Media = {
   bucket_preference?: string;
 };
 export type SearchResult = { items: Media[]; hasMore: boolean; elapsed: number };
+export type SearchScope = 'history' | 'data' | 'bucketlist' | 'rumpel';
+export type SearchGroup = { scope: SearchScope; label: string; items: Media[] };
+export type UniversalSearchResult = { groups: SearchGroup[]; elapsed: number };
