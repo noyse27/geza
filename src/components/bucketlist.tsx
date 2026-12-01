@@ -1,9 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Film, Tv, ArrowUpRight, LoaderCircle, X } from 'lucide-react';
+import { Plus, Film, Tv, ArrowUpRight, LoaderCircle, X, Search as SearchIcon } from 'lucide-react';
 import { MediaCard } from './media';
 import type { Media } from '@/lib/types';
+type Kind = 'movie' | 'show';
 type TmdbResult = {
   tmdbId: number;
   title: string;
@@ -12,8 +13,16 @@ type TmdbResult = {
   summary: string;
   poster: string | null;
 };
-function AddBucketlistItem({ kind }: { kind: 'movie' | 'show' }) {
-  const [open, setOpen] = useState(false),
+function AddBucketlistDialog({
+  open,
+  initialKind,
+  onClose,
+}: {
+  open: boolean;
+  initialKind: Kind;
+  onClose: () => void;
+}) {
+  const [kind, setKind] = useState<Kind>(initialKind),
     [title, setTitle] = useState(''),
     [year, setYear] = useState(''),
     [results, setResults] = useState<TmdbResult[] | null>(null),
@@ -21,6 +30,20 @@ function AddBucketlistItem({ kind }: { kind: 'movie' | 'show' }) {
     [adding, setAdding] = useState(false),
     [error, setError] = useState('');
   const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (open && !el.open) {
+      setKind(initialKind);
+      setTitle('');
+      setYear('');
+      setResults(null);
+      setError('');
+      setAdding(false);
+      el.showModal();
+    } else if (!open && el.open) el.close();
+  }, [open, initialKind]);
   async function search(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
@@ -68,28 +91,47 @@ function AddBucketlistItem({ kind }: { kind: 'movie' | 'show' }) {
       setAdding(false);
     }
   }
-  if (!open)
-    return (
-      <div className="bucketlist-add">
-        <button type="button" className="button" onClick={() => setOpen(true)}>
-          <Plus size={16} /> {kind === 'movie' ? 'Film hinzufügen' : 'Serie hinzufügen'}
+  return (
+    <dialog
+      ref={dialog}
+      className="scrobble-dialog bucketlist-dialog"
+      aria-label="Zur Bucketliste hinzufügen"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!adding) onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === dialog.current && !adding) onClose();
+      }}
+    >
+      <div className="scrobble-heading">
+        <h2>Hinzufügen</h2>
+        <button className="icon-button" type="button" aria-label="Schließen" onClick={onClose}>
+          <X size={18} />
         </button>
       </div>
-    );
-  return (
-    <div className="panel bucketlist-add">
-      <div className="section-heading">
-        <h3>{kind === 'movie' ? 'Film' : 'Serie'} zur Bucketliste hinzufügen</h3>
+      <div className="segmented" role="group" aria-label="Art des Titels">
         <button
-          className="icon-button"
-          aria-label="Schließen"
+          type="button"
+          className={kind === 'movie' ? 'active' : ''}
+          aria-pressed={kind === 'movie'}
           onClick={() => {
-            setOpen(false);
+            setKind('movie');
             setResults(null);
-            setError('');
           }}
         >
-          <X size={16} />
+          Film
+        </button>
+        <button
+          type="button"
+          className={kind === 'show' ? 'active' : ''}
+          aria-pressed={kind === 'show'}
+          onClick={() => {
+            setKind('show');
+            setResults(null);
+          }}
+        >
+          Serie
         </button>
       </div>
       <form className="form-grid" onSubmit={search}>
@@ -146,23 +188,80 @@ function AddBucketlistItem({ kind }: { kind: 'movie' | 'show' }) {
           )}
         </div>
       )}
-    </div>
+    </dialog>
   );
 }
+const normalize = (s: string) => s.toLocaleLowerCase('de-DE');
+function matches(m: Media, q: string) {
+  return [m.title, m.original_title, m.parent_title, m.year ? String(m.year) : '']
+    .filter(Boolean)
+    .some((field) => normalize(String(field)).includes(q));
+}
 export function BucketlistTabs({ movies, shows }: { movies: Media[]; shows: Media[] }) {
-  const [tab, setTab] = useState<'movies' | 'shows'>('movies');
-  const items = tab === 'movies' ? movies : shows;
+  const [tab, setTab] = useState<'movies' | 'shows'>('movies'),
+    [filter, setFilter] = useState(''),
+    [adding, setAdding] = useState(false);
+  const q = normalize(filter.trim());
+  const filteredMovies = useMemo(() => (q ? movies.filter((m) => matches(m, q)) : movies), [movies, q]);
+  const filteredShows = useMemo(() => (q ? shows.filter((m) => matches(m, q)) : shows), [shows, q]);
+  const items = tab === 'movies' ? filteredMovies : filteredShows;
+  const count = (all: Media[], filtered: Media[]) =>
+    q ? `${filtered.length} von ${all.length}` : String(all.length);
   return (
     <>
-      <div className="segmented">
-        <button className={tab === 'movies' ? 'active' : ''} onClick={() => setTab('movies')}>
-          Filme ({movies.length})
-        </button>
-        <button className={tab === 'shows' ? 'active' : ''} onClick={() => setTab('shows')}>
-          Serien / Staffeln ({shows.length})
+      <div className="search-wrap">
+        <form className="search-box" role="search" onSubmit={(e) => e.preventDefault()}>
+          <SearchIcon size={23} />
+          <input
+            type="search"
+            aria-label="In der Bucketliste suchen"
+            placeholder="Ein Film. Eine Serie. Eine Entdeckung."
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setFilter('');
+            }}
+          />
+          {filter && (
+            <button
+              className="icon-button"
+              type="button"
+              aria-label="Suche leeren"
+              onClick={() => setFilter('')}
+            >
+              <X size={17} />
+            </button>
+          )}
+          <button className="search-submit" type="submit" aria-label="Suche starten">
+            <span>Suchen</span>
+            <ArrowUpRight size={19} />
+          </button>
+        </form>
+      </div>
+      <div className="bucketlist-toolbar">
+        <div className="segmented">
+          <button className={tab === 'movies' ? 'active' : ''} onClick={() => setTab('movies')}>
+            Filme ({count(movies, filteredMovies)})
+          </button>
+          <button className={tab === 'shows' ? 'active' : ''} onClick={() => setTab('shows')}>
+            Serien / Staffeln ({count(shows, filteredShows)})
+          </button>
+        </div>
+        <button
+          type="button"
+          className="icon-button bucketlist-plus"
+          aria-label="Film oder Serie zur Bucketliste hinzufügen"
+          title="Hinzufügen"
+          onClick={() => setAdding(true)}
+        >
+          <Plus size={22} />
         </button>
       </div>
-      <AddBucketlistItem kind={tab === 'movies' ? 'movie' : 'show'} />
+      <AddBucketlistDialog
+        open={adding}
+        initialKind={tab === 'movies' ? 'movie' : 'show'}
+        onClose={() => setAdding(false)}
+      />
       {items.length ? (
         <div className="poster-grid">
           {items.map((m) => (
@@ -172,7 +271,11 @@ export function BucketlistTabs({ movies, shows }: { movies: Media[]; shows: Medi
       ) : (
         <div className="empty">
           <h3>
-            {tab === 'movies' ? 'Keine ungesehenen Filme gefunden.' : 'Keine ungesehenen Serien gefunden.'}
+            {q
+              ? 'Keine Treffer in der Bucketliste.'
+              : tab === 'movies'
+                ? 'Keine ungesehenen Filme gefunden.'
+                : 'Keine ungesehenen Serien gefunden.'}
           </h3>
         </div>
       )}

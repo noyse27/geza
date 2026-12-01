@@ -28,7 +28,7 @@ export default async function Page() {
           Zuletzt gesehen<span className="accent">.</span>
         </h1>
         <p>Großes Kino. Kleine Entdeckungen. Alles an einem Ort.</p>
-        <Search />
+        <Search universal />
         <div className="mini-stats">
           <span>
             <strong>{Number(c.unique_movies).toLocaleString('de-DE')}</strong> Filme entdeckt

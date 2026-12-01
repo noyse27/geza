@@ -1,5 +1,5 @@
 import { query } from './db';
-import type { Media, SearchResult } from './types';
+import type { Media, SearchGroup, SearchResult, SearchScope, UniversalSearchResult } from './types';
 export const publicColumns = `m.id,m.kind,m.title,m.original_title,m.year,m.parent_id,m.season,m.episode,m.ids,m.summary,m.countries,m.genres,m.directors,m.actors,m.certification,m.runtime,m.poster,m.updated_at,p.title AS parent_title,p.year AS parent_year`;
 export const cardColumns = `m.id,m.kind,m.title,m.original_title,m.year,m.parent_id,m.season,m.episode,m.genres,m.runtime,m.poster,p.title AS parent_title,p.year AS parent_year`;
 export async function searchCatalog(params: URLSearchParams, admin = false): Promise<SearchResult> {
@@ -61,6 +61,50 @@ export async function searchCatalog(params: URLSearchParams, admin = false): Pro
     hasMore: rows.length > limit,
     elapsed: Math.round((performance.now() - start) * 10) / 10,
   };
+}
+// Universalsuche (nur Admin): History, Data, Bucketliste und Rumpelkammer in einem Durchlauf.
+// Ein Titel erscheint nur einmal, in der ersten Gruppe, die ihn enthält.
+export async function searchEverywhere(rawQuery: string, limit = 6): Promise<UniversalSearchResult> {
+  const start = performance.now(),
+    q = rawQuery.trim().slice(0, 160).toLowerCase();
+  if (!q) return { groups: [], elapsed: 0 };
+  const pattern = '%' + q.replace(/[\\%_]/g, '\\$&') + '%';
+  // Etwas mehr laden, damit nach dem Entfernen von Duplikaten noch genug übrig bleibt.
+  const fetchLimit = limit * 3;
+  const listing = (extra: string, order: string) =>
+    query<Media>(
+      `SELECT ${cardColumns},(SELECT max(w.watched_at) FROM watches w WHERE w.media_id=m.id) AS watched_at FROM media m LEFT JOIN media p ON p.id=m.parent_id WHERE ${extra} AND m.search_text LIKE $1 ORDER BY (lower(m.title)=$2) DESC,${order} LIMIT ${fetchLimit}`,
+      [pattern, q],
+    );
+  const [history, data, bucketlist, rumpel] = await Promise.all([
+    listing(
+      'EXISTS(SELECT 1 FROM watches w WHERE w.media_id=m.id AND w.watched_at IS NOT NULL)',
+      '(SELECT max(w.watched_at) FROM watches w WHERE w.media_id=m.id) DESC NULLS LAST,m.id',
+    ),
+    searchCatalog(new URLSearchParams({ q, ...(limit <= 10 ? { live: '1' } : {}) }), true).then(
+      (r) => r.items,
+    ),
+    listing("m.bucketlist AND m.kind IN ('movie','show','season')", 'm.title,m.id'),
+    listing("m.rumpel AND m.kind IN ('movie','show')", 'm.title,m.id'),
+  ]);
+  const seen = new Set<string>();
+  const take = (scope: SearchScope, label: string, items: Media[]): SearchGroup => {
+    const picked: Media[] = [];
+    for (const item of items) {
+      if (picked.length >= limit) break;
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      picked.push(item);
+    }
+    return { scope, label, items: picked };
+  };
+  const groups = [
+    take('history', 'History', history),
+    take('data', 'Data', data),
+    take('bucketlist', 'Bucketliste', bucketlist),
+    take('rumpel', 'Rumpelkammer', rumpel),
+  ].filter((g) => g.items.length);
+  return { groups, elapsed: Math.round((performance.now() - start) * 10) / 10 };
 }
 export async function getBucketlist() {
   const [movies, shows] = await Promise.all([

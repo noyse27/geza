@@ -3,11 +3,20 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Search as SearchIcon, ArrowUpRight, LoaderCircle, X } from 'lucide-react';
-import type { Media } from '@/lib/types';
+import type { Media, SearchGroup } from '@/lib/types';
 import { kindLabel, Poster } from './media';
-export function Search({ initial = '', compact = false }: { initial?: string; compact?: boolean }) {
+export function Search({
+  initial = '',
+  compact = false,
+  universal = false,
+}: {
+  initial?: string;
+  compact?: boolean;
+  // Durchsucht History, Data, Bucketliste und Rumpelkammer (nur für Admins gedacht).
+  universal?: boolean;
+}) {
   const [value, setValue] = useState(initial),
-    [items, setItems] = useState<Media[]>([]),
+    [groups, setGroups] = useState<SearchGroup[]>([]),
     [open, setOpen] = useState(false),
     [loading, setLoading] = useState(false),
     [error, setError] = useState(false),
@@ -15,6 +24,9 @@ export function Search({ initial = '', compact = false }: { initial?: string; co
   const router = useRouter();
   const generation = useRef(0);
   const root = useRef<HTMLDivElement>(null);
+  const items: (Media & { groupLabel: string })[] = groups.flatMap((g) =>
+    g.items.map((m) => ({ ...m, groupLabel: g.label })),
+  );
   useEffect(() => {
     const close = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
@@ -26,7 +38,7 @@ export function Search({ initial = '', compact = false }: { initial?: string; co
     const current = ++generation.current,
       controller = new AbortController();
     setActive(-1);
-    setItems([]);
+    setGroups([]);
     setError(false);
     if (!value.trim()) {
       setLoading(false);
@@ -35,13 +47,17 @@ export function Search({ initial = '', compact = false }: { initial?: string; co
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/search?live=1&q=${encodeURIComponent(value.trim())}`, {
-          signal: controller.signal,
-        });
+        const r = await fetch(
+          `/api/search?live=1${universal ? '&scope=all' : ''}&q=${encodeURIComponent(value.trim())}`,
+          { signal: controller.signal },
+        );
         if (!r.ok) throw Error();
         const result = await r.json();
         if (current === generation.current) {
-          setItems(result.items);
+          setGroups(
+            result.groups ??
+              (result.items?.length ? [{ scope: 'data', label: 'Data', items: result.items }] : []),
+          );
           setLoading(false);
         }
       } catch (e) {
@@ -55,11 +71,12 @@ export function Search({ initial = '', compact = false }: { initial?: string; co
       clearTimeout(timer);
       controller.abort();
     };
-  }, [value]);
+  }, [value, universal]);
   function submit() {
     setOpen(false);
-    router.push(`/search?q=${encodeURIComponent(value.trim())}`);
+    router.push(`/search?q=${encodeURIComponent(value.trim())}${universal ? '&scope=all' : ''}`);
   }
+  let index = -1;
   return (
     <div className={`search-wrap ${compact ? 'search-compact' : ''}`} ref={root}>
       <form
@@ -74,7 +91,11 @@ export function Search({ initial = '', compact = false }: { initial?: string; co
       >
         <SearchIcon size={23} />
         <input
-          aria-label="Filme, Serien und Reviews suchen"
+          aria-label={
+            universal
+              ? 'In History, Data, Bucketliste und Rumpelkammer suchen'
+              : 'Filme, Serien und Reviews suchen'
+          }
           role="combobox"
           aria-controls="search-options"
           aria-expanded={open && !!value.trim()}
@@ -125,27 +146,43 @@ export function Search({ initial = '', compact = false }: { initial?: string; co
             <div className="search-message">
               Die Suche ist gerade nicht erreichbar. Bitte erneut versuchen.
             </div>
-          ) : items.length ? (
-            items.map((m, i) => (
-              <Link
-                role="option"
-                aria-selected={active === i}
-                id={`option-${i}`}
-                key={m.id}
-                href={`/title/${m.id}`}
-                prefetch={false}
-                className={`suggestion ${i === active ? 'selected' : ''}`}
-                onClick={() => setOpen(false)}
-              >
-                <Poster item={m} />
-                <div>
-                  <strong>{m.title}</strong>
-                  <small>
-                    {kindLabel(m.kind)} · {m.year || m.parent_title || 'Jahr offen'}
-                  </small>
-                </div>
-                <ArrowUpRight size={15} />
-              </Link>
+          ) : groups.length ? (
+            groups.map((g) => (
+              <div role="group" aria-label={g.label} key={g.scope}>
+                {universal && <div className="search-group-heading">{g.label}</div>}
+                {g.items.map((m) => {
+                  const i = ++index;
+                  return (
+                    <Link
+                      role="option"
+                      aria-selected={active === i}
+                      id={`option-${i}`}
+                      key={m.id}
+                      href={`/title/${m.id}`}
+                      prefetch={false}
+                      className={`suggestion ${i === active ? 'selected' : ''}`}
+                      onClick={() => setOpen(false)}
+                    >
+                      <Poster item={m} />
+                      <div>
+                        <strong>{m.title}</strong>
+                        <small>
+                          {kindLabel(m.kind)} · {m.year || m.parent_title || 'Jahr offen'}
+                          {g.scope === 'history' && m.watched_at
+                            ? ` · gesehen ${new Date(m.watched_at).toLocaleDateString('de-DE', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                                timeZone: 'Europe/Berlin',
+                              })}`
+                            : ''}
+                        </small>
+                      </div>
+                      <ArrowUpRight size={15} />
+                    </Link>
+                  );
+                })}
+              </div>
             ))
           ) : (
             <div className="search-message">Keine passenden Titel gefunden.</div>
