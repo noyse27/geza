@@ -152,6 +152,7 @@ export async function restoreInstallation(archive: Archive, options: RestoreOpti
     await client.query("SET LOCAL geza.skip_rumpel='on'");
     await client.query("SET LOCAL geza.facet_projection='on'");
     await client.query('DELETE FROM sessions');
+    await client.query('DELETE FROM app_tokens');
     await client.query('DELETE FROM login_attempts');
     for (const table of dataTables) {
       const rows = archive.tables[table];
