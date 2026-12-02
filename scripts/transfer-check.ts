@@ -33,6 +33,7 @@ try {
     'admin_account',
     'settings',
     'sessions',
+    'app_tokens',
     'login_attempts',
     'event_logs',
     'job_runs',

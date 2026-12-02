@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, createHash, scryptSync }
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { z } from 'zod';
 
-// Explicit allowlist: sessions, login attempts, logs and installation secrets never travel.
+// Explicit allowlist: sessions, app tokens, login attempts, logs and installation secrets never travel.
 export const dataTables = [
   'media',
   'watches',

@@ -63,6 +63,9 @@ jobs:
       - name: Collection regression tests
         run: npm run test:collections
 
+      - name: Android app API regression tests
+        run: npm run test:app
+
       - name: Rumpelkammer regression tests
         run: npm run test:rumpel
 
