@@ -12,6 +12,14 @@ Die öffentliche Statistik zeigt Gesamtdaten und Ranglisten für Aufrufe, Reakti
 
 Angemeldete Admins finden bei **Details bearbeiten** und **Datensatz löschen** auch **Teilen**. Unterstützt der Browser den nativen Teilen-Dialog, öffnet Geza ihn mit Titel und Detailadresse. Andernfalls wird die Adresse ohne Suchparameter oder Sprungmarke kopiert; „Link kopiert“ bestätigt den Vorgang. Geteilt wird ausschließlich die öffentliche Detailseite, nicht der private Tagebuchbereich.
 
+Die Universalsuche auf der Startseite findet Titel und Personen im Katalog, in der History und auf der Bucketliste; nach der Anmeldung bezieht sie auch die Rumpelkammer ein. Für die mobile Suche steht zusätzlich die schreibgeschützte [Android-App](../android/README.md) mit einem eigenen, widerrufbaren Zugangstoken bereit.
+
+## Speziallisten und Listenwartung
+
+Unter **Sammlungen → Für Nerds** stehen frei benannte Speziallisten. Im Dialog **Details bearbeiten** können einem Film bis zu zwei Speziallisten zugewiesen werden. Die Reihenfolge lässt sich wie bei einer Filmreihe bearbeiten.
+
+Unter **Admin → Wartung Listen** führen die Schaltflächen **Filmreihen** und **Spezial** zur jeweiligen Wartungsseite. Eine Echtzeitsuche filtert die Einträge. **Löschen** entfernt eine Liste und ihre Zuordnungen; derselbe Name kann später erneut angelegt werden. **Ändern zu** wandelt eine Filmreihe nach Bestätigung in eine Spezialliste um oder umgekehrt und erhält alle zugeordneten Filme. Die Themenblöcke auf der Admin-Startseite sind zunächst eingeklappt und öffnen sich bei Bedarf.
+
 - [Reviews schreiben und Filme oder Personen verlinken](reviews.md)
 - [Sammlungen und Filmreihen](sammlungen.md)
 - [Ungeklärte Anschauereignisse nachpflegen](scrobbles.md)
@@ -86,4 +94,4 @@ Im Adminbereich **Länder und Genres** öffnen. Schreibweisen können einem geme
 
 ## Aktualisieren und sichern
 
-Vor dem Update eine Sicherung erstellen und die [Updateanleitung](../README.md#sicherung-und-updates) befolgen. App und Worker gemeinsam aktualisieren. Migrationen laufen beim Start automatisch. [Releasehinweise zu v1.8.0](releases/v1.8.0.md) beschreiben den Umfang und die Datenbankänderungen.
+Vor dem Update eine Sicherung erstellen und die [Updateanleitung](../README.md#sicherung-und-updates) befolgen. App und Worker gemeinsam aktualisieren. Migrationen laufen beim Start automatisch. [Releasehinweise zu v1.9.0](releases/v1.9.0.md) beschreiben den Umfang und die Datenbankänderungen.
