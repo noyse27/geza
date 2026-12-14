@@ -11,6 +11,12 @@ export async function collectionGroups(category: CollectionCategory) {
      JOIN film_series_members fsm ON fsm.series_id=fs.id JOIN media m ON m.id=fsm.media_id
      WHERE m.kind='movie' AND NOT m.rumpel GROUP BY fs.id ORDER BY fs.title,fs.id`,
     );
+  if (category === 'special')
+    return query<{ value: string; label: string; count: number }>(
+      `SELECT sc.id::text AS value,sc.title AS label,count(*)::int AS count FROM special_collections sc
+       JOIN special_collection_members scm ON scm.special_id=sc.id JOIN media m ON m.id=scm.media_id
+       WHERE m.kind='movie' AND NOT m.rumpel GROUP BY sc.id ORDER BY sc.title,sc.id`,
+    );
   if (category === 'certification')
     return query<{ value: string; label: string; count: number }>(
       `SELECT COALESCE(value,'none') AS value,COALESCE(value,'Keine Altersangabe') AS label,
@@ -25,6 +31,7 @@ export async function collectionGroups(category: CollectionCategory) {
     actor: 'unnest(m.actors)',
     year: 'm.year::text',
     rating: 'r.rating::text',
+    special: "''",
   };
   const groups = await query<{ value: string; label: string; count: number }>(
     `SELECT value,value AS label,count(DISTINCT id)::int AS count FROM (
@@ -49,8 +56,9 @@ export async function collectionItems(category: CollectionCategory, value: strin
     year: 'm.year=$1::integer',
     rating: 'r.rating=$1::integer',
     series: 'fsm.series_id=$1::bigint',
+    special: 'scm.special_id=$1::bigint',
   };
-  if (['year', 'rating', 'series'].includes(category) && !/^\d{1,9}$/.test(value))
+  if (['year', 'rating', 'series', 'special'].includes(category) && !/^\d{1,9}$/.test(value))
     return { items: [] as Media[], hasMore: false, page: 0 };
   filters.push(predicates[category]);
   const q = (params.get('q') || '').trim().slice(0, 160);
@@ -63,10 +71,12 @@ export async function collectionItems(category: CollectionCategory, value: strin
     year: 'm.year DESC NULLS LAST,m.title,m.id',
     rating: 'r.rating DESC NULLS LAST,m.title,m.id',
     series: 'fsm.position,m.id',
+    special: 'scm.position,m.id',
   };
-  const sort = params.get('sort') || (category === 'series' ? 'series' : 'title');
+  const membershipOrder = category === 'series' ? 'series' : category === 'special' ? 'special' : '';
+  const sort = params.get('sort') || membershipOrder || 'title';
   const order =
-    sort === 'series' && category !== 'series'
+    (sort === 'series' && category !== 'series') || (sort === 'special' && category !== 'special')
       ? sorts.title
       : Object.hasOwn(sorts, sort)
         ? sorts[sort]
@@ -78,6 +88,7 @@ export async function collectionItems(category: CollectionCategory, value: strin
     `SELECT ${cardColumns},m.certification,m.countries,r.rating FROM media m
     LEFT JOIN media p ON p.id=m.parent_id LEFT JOIN ratings r ON r.media_id=m.id
     ${category === 'series' ? 'JOIN film_series_members fsm ON fsm.media_id=m.id' : ''}
+    ${category === 'special' ? 'JOIN special_collection_members scm ON scm.media_id=m.id' : ''}
     WHERE ${filters.join(' AND ')} ORDER BY ${order} LIMIT 51 OFFSET $${values.length}`,
     values,
   );

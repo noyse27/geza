@@ -10,6 +10,7 @@ export type Media = {
   show_title?: string;
   series_id?: string;
   series_title?: string;
+  specials?: { id: string; title: string }[];
   season: number | null;
   episode: number | null;
   ids: Record<string, string | number>;

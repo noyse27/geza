@@ -53,7 +53,8 @@ export default async function Page({
       : category === 'rating'
         ? `${value}/10`
         : selected?.label || value;
-  const manageSeries = category === 'series' && selected && (await isAdmin());
+  const manageOrderedCollection =
+    (category === 'series' || category === 'special') && selected && (await isAdmin());
   const groupSearch = (params.get('q') || '').trim().toLocaleLowerCase('de');
   const visibleGroups = groups.filter((group) => group.label.toLocaleLowerCase('de').includes(groupSearch));
   function pageHref(page: number) {
@@ -104,9 +105,13 @@ export default async function Page({
             key={`${category}:${params.get('sort')}`}
             name="sort"
             aria-label="Sortierung"
-            defaultValue={params.get('sort') || (category === 'series' ? 'series' : 'title')}
+            defaultValue={
+              params.get('sort') ||
+              (category === 'series' ? 'series' : category === 'special' ? 'special' : 'title')
+            }
           >
             {category === 'series' && <option value="series">Reihenfolge der Filmreihe</option>}
+            {category === 'special' && <option value="special">Reihenfolge der Spezialliste</option>}
             <option value="title">Titel A–Z</option>
             <option value="year">Neueste Erscheinungsjahre</option>
             <option value="rating">Beste GEZA-Bewertung</option>
@@ -127,10 +132,13 @@ export default async function Page({
             items={result.items.map(({ id, title }) => ({ id, title }))}
             href={'/collections?' + params}
           />
-          {manageSeries && (
+          {manageOrderedCollection && (
             <p>
-              <Link className="button" href={`/series/${selected!.value}`}>
-                Filmreihe bearbeiten / Reihenfolge ändern
+              <Link
+                className="button"
+                href={`/${category === 'series' ? 'series' : 'specials'}/${selected!.value}`}
+              >
+                {category === 'series' ? 'Filmreihe' : 'Spezialliste'} bearbeiten / Reihenfolge ändern
               </Link>
             </p>
           )}

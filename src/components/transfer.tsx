@@ -126,6 +126,8 @@ const labels: Record<string, string> = {
   provider_ratings: 'Anbieterbewertungen',
   film_series: 'Filmreihen',
   film_series_members: 'Filmreihenzuordnungen',
+  special_collections: 'Speziallisten',
+  special_collection_members: 'Speziallistenzuordnungen',
   review_boxes: 'Reviewanbieter',
   jobs: 'Hintergrundaufgaben / Scrobbles',
   import_runs: 'Importberichte',

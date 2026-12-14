@@ -2,7 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { query, pool } from '../src/lib/db';
 import { collectionGroups, collectionItems } from '../src/lib/collections';
-import { collectionHref, isCollectionCategory } from '../src/lib/collection-links';
+import { collectionCategories, collectionHref, isCollectionCategory } from '../src/lib/collection-links';
 
 after(() => pool.end());
 test('collections filter exact values, deduplicate films, paginate, and preserve film-series order', async () => {
@@ -10,6 +10,7 @@ test('collections filter exact values, deduplicate films, paginate, and preserve
   const genre = `Genre ${suffix}`;
   const ids: string[] = [];
   let seriesId: string | undefined;
+  const specialIds: string[] = [];
   try {
     const rows = await query<{ id: string }>(
       `INSERT INTO media(kind,title,year,genres,countries,certification,directors,actors)
@@ -31,7 +32,10 @@ test('collections filter exact values, deduplicate films, paginate, and preserve
     )[0].id;
     ids.push(uncertifiedId);
     // Ohne Aktivität wären die Testfilme Rumpel und aus den Sammlungen ausgeblendet.
-    await query("INSERT INTO watches(media_id,source,source_id) SELECT id,'test',$2||'-'||id FROM unnest($1::bigint[]) AS id", [ids, suffix]);
+    await query(
+      "INSERT INTO watches(media_id,source,source_id) SELECT id,'test',$2||'-'||id FROM unnest($1::bigint[]) AS id",
+      [ids, suffix],
+    );
     await query(
       "INSERT INTO watches(media_id,source,source_id,watched_at) VALUES($1,'test',$2,now()),($1,'test',$3,now())",
       [ids[0], suffix + 'a', suffix + 'b'],
@@ -110,13 +114,73 @@ test('collections filter exact values, deduplicate films, paginate, and preserve
       [ids[1], ids[0]],
     );
     assert.equal((await collectionGroups('series')).find((group) => group.value === seriesId)?.count, 2);
+    specialIds.push(
+      ...(
+        await query<{ id: string }>(
+          `INSERT INTO special_collections(title) VALUES($1),($2),($3) RETURNING id`,
+          [`Special A ${suffix}`, `Special B ${suffix}`, `Special C ${suffix}`],
+        )
+      ).map((row) => row.id),
+    );
+    await query(
+      'INSERT INTO special_collection_members(special_id,media_id,position) VALUES($1,$2,2),($1,$3,1),($4,$2,1)',
+      [specialIds[0], ids[0], ids[1], specialIds[1]],
+    );
+    await assert.rejects(
+      query('INSERT INTO special_collection_members(special_id,media_id,position) VALUES($1,$2,1)', [
+        specialIds[2],
+        ids[0],
+      ]),
+      /höchstens zwei Speziallisten/,
+    );
+    assert.deepEqual(
+      (await collectionItems('special', specialIds[0], new URLSearchParams())).items.map((item) => item.id),
+      [ids[1], ids[0]],
+    );
+    assert.equal(
+      (await collectionGroups('special')).find((group) => group.value === specialIds[0])?.count,
+      2,
+    );
     assert.equal(
       new URL(collectionHref('genre', 'Action & Abenteuer'), 'http://localhost').searchParams.get('value'),
       'Action & Abenteuer',
     );
     assert.equal(isCollectionCategory('toString'), false);
+    assert.equal(Object.keys(collectionCategories).at(-1), 'special');
+
+    await query('DELETE FROM special_collections WHERE id=$1', [specialIds[0]]);
+    assert.equal(
+      (
+        await query<{ count: number }>(
+          'SELECT count(*)::int AS count FROM special_collection_members WHERE special_id=$1',
+          [specialIds[0]],
+        )
+      )[0].count,
+      0,
+    );
+    specialIds[0] = (
+      await query<{ id: string }>('INSERT INTO special_collections(title) VALUES($1) RETURNING id', [
+        `Special A ${suffix}`,
+      ])
+    )[0].id;
+
+    await query('DELETE FROM film_series WHERE id=$1', [seriesId]);
+    assert.equal(
+      (
+        await query<{ count: number }>(
+          'SELECT count(*)::int AS count FROM film_series_members WHERE series_id=$1',
+          [seriesId],
+        )
+      )[0].count,
+      0,
+    );
+    seriesId = (
+      await query<{ id: string }>('INSERT INTO film_series(title) VALUES($1) RETURNING id', [suffix])
+    )[0].id;
   } finally {
     if (seriesId) await query('DELETE FROM film_series WHERE id=$1', [seriesId]);
+    if (specialIds.length)
+      await query('DELETE FROM special_collections WHERE id=ANY($1::bigint[])', [specialIds]);
     await query('DELETE FROM watches WHERE media_id=ANY($1::bigint[])', [ids]);
     await query('DELETE FROM ratings WHERE media_id=ANY($1::bigint[])', [ids]);
     await query('DELETE FROM media WHERE id=ANY($1::bigint[])', [ids]);

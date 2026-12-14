@@ -59,6 +59,8 @@ export async function POST(req: Request) {
         'friend-review',
         'media',
         'series-reorder',
+        'special-reorder',
+        'collection-delete',
         'review',
         'watch',
         'watch-delete',
@@ -153,6 +155,10 @@ export async function POST(req: Request) {
         .optional()
         .parse(body.data?.ids);
       const data = mediaSchema.parse(body.data);
+      const series = z.string().max(300).optional().parse(body.data?.series)?.trim();
+      const specials = [
+        ...new Set(z.array(z.string().trim().min(1).max(300)).max(2).default([]).parse(body.data?.specials)),
+      ];
       data.certification = normalizeCertification(data.certification) ?? null;
       const changed: string[] = [];
       const client = await pool.connect();
@@ -199,6 +205,41 @@ export async function POST(req: Request) {
             );
           }
         }
+        if (!series) await client.query('DELETE FROM film_series_members WHERE media_id=$1', [body.id]);
+        else {
+          const seriesResult = await client.query<{ id: string }>(
+            'INSERT INTO film_series(title) VALUES($1) ON CONFLICT(title) DO UPDATE SET title=excluded.title RETURNING id',
+            [series],
+          );
+          const seriesId = seriesResult.rows[0].id;
+          await client.query(
+            `INSERT INTO film_series_members(series_id,media_id,position)
+             VALUES($1,$2,COALESCE((SELECT max(position)+1 FROM film_series_members WHERE series_id=$1),1))
+             ON CONFLICT(media_id) DO UPDATE SET series_id=excluded.series_id,
+               position=CASE WHEN film_series_members.series_id=excluded.series_id
+                 THEN film_series_members.position ELSE excluded.position END`,
+            [seriesId, body.id],
+          );
+        }
+        const specialIds: string[] = [];
+        for (const title of specials) {
+          const result = await client.query<{ id: string }>(
+            'INSERT INTO special_collections(title) VALUES($1) ON CONFLICT(title) DO UPDATE SET title=excluded.title RETURNING id',
+            [title],
+          );
+          specialIds.push(result.rows[0].id);
+        }
+        await client.query(
+          'DELETE FROM special_collection_members WHERE media_id=$1 AND NOT (special_id=ANY($2::bigint[]))',
+          [body.id, specialIds],
+        );
+        for (const specialId of specialIds)
+          await client.query(
+            `INSERT INTO special_collection_members(special_id,media_id,position)
+             VALUES($1,$2,COALESCE((SELECT max(position)+1 FROM special_collection_members WHERE special_id=$1),1))
+             ON CONFLICT(special_id,media_id) DO NOTHING`,
+            [specialId, body.id],
+          );
         await client.query('COMMIT');
       } catch (error) {
         await client.query('ROLLBACK');
@@ -207,31 +248,27 @@ export async function POST(req: Request) {
         client.release();
       }
       if (changed.length) await refreshProviderRatings(body.id, changed);
-      const series = z.string().max(300).optional().parse(body.data?.series)?.trim();
-      if (!series) await query('DELETE FROM film_series_members WHERE media_id=$1', [body.id]);
-      else {
-        const [{ id: seriesId }] = await query<{ id: string }>(
-          'INSERT INTO film_series(title) VALUES($1) ON CONFLICT(title) DO UPDATE SET title=excluded.title RETURNING id',
-          [series],
-        );
-        await query(
-          `INSERT INTO film_series_members(series_id,media_id,position)
-           VALUES($1,$2,COALESCE((SELECT max(position)+1 FROM film_series_members WHERE series_id=$1),1))
-           ON CONFLICT(media_id) DO UPDATE SET series_id=excluded.series_id,position=excluded.position`,
-          [seriesId, body.id],
-        );
-      }
-    } else if (body.action === 'series-reorder') {
+    } else if (body.action === 'collection-delete') {
+      const data = z
+        .object({ kind: z.enum(['series', 'special']), id: z.string().regex(/^\d+$/) })
+        .parse(body.data);
+      const table = data.kind === 'series' ? 'film_series' : 'special_collections';
+      const deleted = await query(`DELETE FROM ${table} WHERE id=$1 RETURNING id`, [data.id]);
+      if (!deleted.length) throw Error('Sammlung nicht gefunden');
+    } else if (body.action === 'series-reorder' || body.action === 'special-reorder') {
       const data = z
         .object({
           seriesId: z.string().regex(/^\d+$/),
           order: z.array(z.string().regex(/^\d+$/)).min(1).max(500),
         })
         .parse(body.data);
+      const membershipTable =
+        body.action === 'series-reorder' ? 'film_series_members' : 'special_collection_members';
+      const collectionColumn = body.action === 'series-reorder' ? 'series_id' : 'special_id';
       await query(
-        `UPDATE film_series_members SET position=v.position
+        `UPDATE ${membershipTable} SET position=v.position
          FROM (SELECT unnest($2::bigint[]) AS media_id,generate_series(1,array_length($2::bigint[],1)) AS position) v
-         WHERE film_series_members.series_id=$1 AND film_series_members.media_id=v.media_id`,
+         WHERE ${membershipTable}.${collectionColumn}=$1 AND ${membershipTable}.media_id=v.media_id`,
         [data.seriesId, data.order],
       );
     } else if (body.action === 'review') {

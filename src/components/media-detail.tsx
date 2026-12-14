@@ -3,7 +3,7 @@ import { countryLabel } from '@/lib/countries';
 import { configuredFriendReviews } from '@/lib/friend-reviews';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { getMedia, publicColumns, listFilmSeries } from '@/lib/catalog';
+import { getMedia, publicColumns, listFilmSeries, listSpecialCollections } from '@/lib/catalog';
 import { query } from '@/lib/db';
 import { isAdmin } from '@/lib/auth';
 import { Poster, kindLabel, MediaRow, Stars } from '@/components/media';
@@ -46,7 +46,9 @@ export async function MediaDetail({ id, modal = false }: { id: string; modal?: b
       : false;
   const displayTitle =
     m.kind === 'season' && navigation ? `${navigation.show.title} – Staffel ${m.season}` : m.title;
-  const seriesOptions = admin ? await listFilmSeries() : [];
+  const [seriesOptions, specialOptions] = admin
+    ? await Promise.all([listFilmSeries(), listSpecialCollections()])
+    : [[], []];
   if (['movie', 'show', 'episode'].includes(m.kind))
     await query(
       `INSERT INTO jobs(kind,dedupe_key,payload) VALUES('enrich',$1,$2) ON CONFLICT(dedupe_key) DO UPDATE SET status='pending',attempts=0,available_at=now(),updated_at=now() WHERE jobs.status IN ('done','failed') AND jobs.updated_at<now()-interval '7 days'`,
@@ -152,6 +154,16 @@ export async function MediaDetail({ id, modal = false }: { id: string; modal?: b
               {m.series_title}
             </Link>
           )}
+          {m.specials?.map((special) => (
+            <Link
+              key={special.id}
+              className="series-badge special-badge"
+              replace={modal}
+              href={collectionHref('special', special.id)}
+            >
+              {special.title}
+            </Link>
+          ))}
         </div>
         <div className="detail-intro">
           <span className="eyebrow accent">
@@ -332,6 +344,7 @@ export async function MediaDetail({ id, modal = false }: { id: string; modal?: b
             <MediaEditor
               item={JSON.parse(JSON.stringify(m))}
               seriesOptions={JSON.parse(JSON.stringify(seriesOptions))}
+              specialOptions={JSON.parse(JSON.stringify(specialOptions))}
             />
           )}
         </div>
