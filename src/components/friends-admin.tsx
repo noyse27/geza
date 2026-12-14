@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AdminDisclosure } from './admin-disclosure';
 export type FriendRow = {
   id: string;
   url: string;
@@ -44,8 +45,7 @@ export function FriendsAdmin({
   }
   const group = (status: FriendRow['status']) => friends.filter((f) => f.status === status);
   return (
-    <section className="panel" id="friends">
-      <h2>Friends of Geza</h2>
+    <AdminDisclosure title="Friends of Geza" id="friends">
       <p>
         Befreundete Geza-Instanzen zeigen sich gegenseitig, ob sie zu einem Titel eine Bewertung oder ein
         Review haben. Der Review-Text wird nicht übertragen. Deine Instanz heißt bei Freunden{' '}
@@ -151,6 +151,6 @@ export function FriendsAdmin({
           </ul>
         </>
       )}
-    </section>
+    </AdminDisclosure>
   );
 }

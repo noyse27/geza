@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { LoginForm } from './login';
+import { AdminDisclosure } from './admin-disclosure';
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob),
@@ -16,8 +17,7 @@ export function TransferExport() {
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
   return (
-    <section className="panel">
-      <h2>Sicherung und Umzug</h2>
+    <AdminDisclosure title="Sicherung und Umzug">
       <p>
         Vollständiger Nutzdatenexport einschließlich Cover, History, Reviews, Filmreihen und offener
         Scrobbles. Konten und Zugangsdaten sind verschlüsselt. Persönliche Mediendaten einschließlich
@@ -105,7 +105,7 @@ export function TransferExport() {
         </>
       )}
       <p role="status">{message}</p>
-    </section>
+    </AdminDisclosure>
   );
 }
 

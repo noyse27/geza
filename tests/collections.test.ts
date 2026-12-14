@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { query, pool } from '../src/lib/db';
 import { collectionGroups, collectionItems } from '../src/lib/collections';
 import { collectionCategories, collectionHref, isCollectionCategory } from '../src/lib/collection-links';
+import { convertList, maintenanceLists } from '../src/lib/list-maintenance';
 
 after(() => pool.end());
 test('collections filter exact values, deduplicate films, paginate, and preserve film-series order', async () => {
@@ -184,5 +185,89 @@ test('collections filter exact values, deduplicate films, paginate, and preserve
     await query('DELETE FROM watches WHERE media_id=ANY($1::bigint[])', [ids]);
     await query('DELETE FROM ratings WHERE media_id=ANY($1::bigint[])', [ids]);
     await query('DELETE FROM media WHERE id=ANY($1::bigint[])', [ids]);
+  }
+});
+
+test('Listenwartung wandelt Filmreihen und Speziallisten atomar um und schützt bestehende Zuordnungen', async () => {
+  const suffix = crypto.randomUUID();
+  const mediaIds: string[] = [];
+  const seriesIds: string[] = [];
+  const specialIds: string[] = [];
+  try {
+    mediaIds.push(
+      ...(
+        await query<{ id: string }>(
+          `INSERT INTO media(kind,title) VALUES('movie',$1),('movie',$2) RETURNING id`,
+          [`Conversion A ${suffix}`, `Conversion B ${suffix}`],
+        )
+      ).map((row) => row.id),
+    );
+    const sourceSeries = (
+      await query<{ id: string }>('INSERT INTO film_series(title) VALUES($1) RETURNING id', [
+        `Conversion ${suffix}`,
+      ])
+    )[0].id;
+    seriesIds.push(sourceSeries);
+    await query('INSERT INTO film_series_members(series_id,media_id,position) VALUES($1,$2,2),($1,$3,1)', [
+      sourceSeries,
+      mediaIds[0],
+      mediaIds[1],
+    ]);
+
+    const convertedSpecial = await convertList('series', sourceSeries);
+    specialIds.push(convertedSpecial.id);
+    assert.equal((await query('SELECT 1 FROM film_series WHERE id=$1', [sourceSeries])).length, 0);
+    assert.deepEqual(
+      (
+        await query<{ media_id: string }>(
+          'SELECT media_id FROM special_collection_members WHERE special_id=$1 ORDER BY position',
+          [convertedSpecial.id],
+        )
+      ).map((row) => row.media_id),
+      [mediaIds[1], mediaIds[0]],
+    );
+
+    const convertedSeries = await convertList('special', convertedSpecial.id);
+    seriesIds.push(convertedSeries.id);
+    assert.equal(
+      (await maintenanceLists('series')).find((list) => list.id === convertedSeries.id)?.members,
+      2,
+    );
+
+    specialIds.push(
+      ...(
+        await query<{ id: string }>('INSERT INTO special_collections(title) VALUES($1),($2) RETURNING id', [
+          `Limit A ${suffix}`,
+          `Limit B ${suffix}`,
+        ])
+      ).map((row) => row.id),
+    );
+    await query(
+      'INSERT INTO special_collection_members(special_id,media_id,position) VALUES($1,$3,1),($2,$3,1)',
+      [specialIds[1], specialIds[2], mediaIds[0]],
+    );
+    await assert.rejects(convertList('series', convertedSeries.id), /bereits zwei Speziallisten/);
+    assert.equal((await query('SELECT 1 FROM film_series WHERE id=$1', [convertedSeries.id])).length, 1);
+
+    const conflictingSpecial = (
+      await query<{ id: string }>('INSERT INTO special_collections(title) VALUES($1) RETURNING id', [
+        `Series conflict ${suffix}`,
+      ])
+    )[0].id;
+    specialIds.push(conflictingSpecial);
+    await query('INSERT INTO special_collection_members(special_id,media_id,position) VALUES($1,$2,1)', [
+      conflictingSpecial,
+      mediaIds[1],
+    ]);
+    await assert.rejects(convertList('special', conflictingSpecial), /bereits zu einer Filmreihe/);
+    assert.equal(
+      (await query('SELECT 1 FROM special_collections WHERE id=$1', [conflictingSpecial])).length,
+      1,
+    );
+  } finally {
+    if (seriesIds.length) await query('DELETE FROM film_series WHERE id=ANY($1::bigint[])', [seriesIds]);
+    if (specialIds.length)
+      await query('DELETE FROM special_collections WHERE id=ANY($1::bigint[])', [specialIds]);
+    if (mediaIds.length) await query('DELETE FROM media WHERE id=ANY($1::bigint[])', [mediaIds]);
   }
 });
