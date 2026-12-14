@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
 import { exactTime, relativeTime, jobState, jobNames, outcomeNames } from '@/lib/job-display';
+import { AdminDisclosure } from './admin-disclosure';
 type Row = Record<string, any>;
 type Overview = {
   queue: Row[];
@@ -127,8 +128,7 @@ export function JobDashboard({ initial }: { initial: Overview }) {
     };
   }, []);
   return (
-    <section className="panel" id="verarbeitung">
-      <h2>Verarbeitung</h2>
+    <AdminDisclosure title="Verarbeitung" id="verarbeitung">
       <p>
         <Link href="/admin/jobs">Alle Aufträge und Ergebnisse</Link> ·{' '}
         <Link href="/admin/issues">Offene Importfälle prüfen</Link>
@@ -268,7 +268,7 @@ export function JobDashboard({ initial }: { initial: Overview }) {
           </p>
         ))}
       </details>
-    </section>
+    </AdminDisclosure>
   );
 }
 export function RefreshRuns({ active }: { active: boolean }) {

@@ -28,6 +28,7 @@ import { createManualWatch, refreshSeasonCompletionsForMedia } from '@/lib/manua
 import { recordFeedEntrySafely } from '@/lib/feed';
 import { acceptFriendship, removeFriend, requestFriendship } from '@/lib/federation';
 import { DIAGNOSTIC_LOG_UNTIL } from '@/lib/diagnostics';
+import { convertList, ListMaintenanceError } from '@/lib/list-maintenance';
 export const maxDuration = 300;
 const mediaSchema = z.object({
   title: z.string().min(1).max(500),
@@ -61,6 +62,7 @@ export async function POST(req: Request) {
         'series-reorder',
         'special-reorder',
         'collection-delete',
+        'collection-convert',
         'review',
         'watch',
         'watch-delete',
@@ -255,6 +257,13 @@ export async function POST(req: Request) {
       const table = data.kind === 'series' ? 'film_series' : 'special_collections';
       const deleted = await query(`DELETE FROM ${table} WHERE id=$1 RETURNING id`, [data.id]);
       if (!deleted.length) throw Error('Sammlung nicht gefunden');
+    } else if (body.action === 'collection-convert') {
+      const data = z
+        .object({ kind: z.enum(['series', 'special']), id: z.string().regex(/^\d+$/) })
+        .parse(body.data);
+      return Response.json(await convertList(data.kind, data.id), {
+        headers: { 'Cache-Control': 'no-store' },
+      });
     } else if (body.action === 'series-reorder' || body.action === 'special-reorder') {
       const data = z
         .object({
@@ -626,20 +635,22 @@ export async function POST(req: Request) {
         error:
           e instanceof FacetReleaseError
             ? e.message
-            : e instanceof z.ZodError
-              ? 'Bitte Eingaben prüfen.'
-              : [
-                    'series-catalog',
-                    'watch-create',
-                    'watch-expand',
-                    'plex-watch',
-                    'friend-request',
-                    'friend-accept',
-                  ].includes(requestedAction)
-                ? String(redact((e as Error).message))
-                : requestedAction === 'plex-scan-preview'
-                  ? `Plex-Vorschau abgebrochen: ${String(redact((e as Error).message))}`
-                  : 'Speichern fehlgeschlagen.',
+            : e instanceof ListMaintenanceError
+              ? e.message
+              : e instanceof z.ZodError
+                ? 'Bitte Eingaben prüfen.'
+                : [
+                      'series-catalog',
+                      'watch-create',
+                      'watch-expand',
+                      'plex-watch',
+                      'friend-request',
+                      'friend-accept',
+                    ].includes(requestedAction)
+                  ? String(redact((e as Error).message))
+                  : requestedAction === 'plex-scan-preview'
+                    ? `Plex-Vorschau abgebrochen: ${String(redact((e as Error).message))}`
+                    : 'Speichern fehlgeschlagen.',
       },
       { status: 400 },
     );

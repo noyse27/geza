@@ -2,6 +2,7 @@
 import { Copy, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AdminDisclosure } from './admin-disclosure';
 type Props = {
   demo?: boolean;
   configured: Record<string, boolean>;
@@ -163,8 +164,7 @@ export function AdminControls({
       : 'Erfolgreich.';
   return (
     <>
-      <div className="panel">
-        <h2>Fehlerdiagnose</h2>
+      <AdminDisclosure title="Fehlerdiagnose">
         <p className="muted">
           Zeichnet vorübergehend den Auslöser von Plex-Zugriffen und eine zufällige Browser-Instanz auf.
           Zugangsdaten und vollständige Webhook-Inhalte werden nicht gespeichert.
@@ -205,9 +205,8 @@ export function AdminControls({
           Die Aufzeichnung endet automatisch. Der Export enthält auch das normale Ereignisprotokoll und die
           zugehörigen Auftragsläufe im gewählten Zeitraum.
         </p>
-      </div>
-      <div className="panel">
-        <h2>Automatische Jobs</h2>
+      </AdminDisclosure>
+      <AdminDisclosure title="Automatische Jobs">
         <div className="job-row">
           <div>
             <strong>Plex-Bibliotheks-Scan</strong>
@@ -239,9 +238,9 @@ export function AdminControls({
           <div>
             <strong>Plex-Sicherheitsnetz</strong>
             <p className="muted small">
-              Holt alle 15 Minuten neue Sichtungen aus der Plex-Wiedergabehistorie sowie neue Bewertungen
-              mit Review – auch wenn Plex keine Webhooks sendet. Bereits per Webhook erfasste Ereignisse
-              werden nicht doppelt übernommen.
+              Holt alle 15 Minuten neue Sichtungen aus der Plex-Wiedergabehistorie sowie neue Bewertungen mit
+              Review – auch wenn Plex keine Webhooks sendet. Bereits per Webhook erfasste Ereignisse werden
+              nicht doppelt übernommen.
             </p>
           </div>
           <div className="job-meta">
@@ -270,174 +269,174 @@ export function AdminControls({
               disabled={busy}
               onChange={async (e) => {
                 const enabled = e.target.checked;
-                if (await action({ action: 'plex-sync-settings', data: { enabled } })) setSyncEnabled(enabled);
+                if (await action({ action: 'plex-sync-settings', data: { enabled } }))
+                  setSyncEnabled(enabled);
               }}
             />
             Aktiv
           </label>
         </div>
-      </div>
-      <form
-        className="panel"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          void action({ action: 'settings', data: Object.fromEntries(f) });
-        }}
-      >
-        <h2>Verbindungen{demo ? ' · Demo, schreibgeschützt' : ''}</h2>
-        <p className="muted">
-          Zugangsdaten werden verschlüsselt gespeichert. Geheime Werte bleiben maskiert, bis du sie per Auge
-          einblendest.
-        </p>
-        <div className="form-grid">
-          {fields.map(([key, label]) => (
-            <label key={key}>
-              {label}
-              <span className={`connection-status ${configured[key] ? 'connected' : ''}`}>
-                {configured[key] ? 'Eingerichtet' : 'Noch offen'}
-              </span>
-              <span className="secret-input">
-                <input
-                  readOnly={demo}
-                  name={key}
-                  type={sensitive.has(key) && !shown[key] ? 'password' : 'text'}
-                  autoComplete="off"
-                  value={formValues[key] || ''}
-                  onChange={(event) =>
-                    setFormValues((current) => ({ ...current, [key]: event.target.value }))
-                  }
-                />
-                {sensitive.has(key) && (
-                  <button
-                    className="icon-button"
-                    type="button"
-                    title={shown[key] ? 'Wert ausblenden' : 'Wert anzeigen'}
-                    aria-label={shown[key] ? 'Wert ausblenden' : 'Wert anzeigen'}
-                    onClick={() => setShown((current) => ({ ...current, [key]: !current[key] }))}
-                  >
-                    {shown[key] ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                )}
-              </span>
-            </label>
-          ))}
-        </div>
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={formValues.PLEX_RESTORE_WATCHED === '1'}
-            disabled={demo || busy}
-            onChange={(e) =>
-              setFormValues((current) => ({
-                ...current,
-                PLEX_RESTORE_WATCHED: e.target.checked ? '1' : '0',
-              }))
-            }
-          />
-          Gesehen-Status aus Geza in Plex wiederherstellen
-        </label>
-        <input
-          type="hidden"
-          name="PLEX_RESTORE_WATCHED"
-          value={formValues.PLEX_RESTORE_WATCHED === '1' ? '1' : '0'}
-        />
-        <p className="muted small">
-          Bei neuen Bibliothekseinträgen und beim Plex-Scan werden Filme und einzelne Episoden mit einem
-          Anschauereignis in Geza auch in Plex als gesehen markiert. Gezas Anschauhistorie bleibt erhalten;
-          Änderungen daran sind nur manuell möglich. Der Plex-Token muss zu deinem Benutzer gehören.
-        </p>
-        <div className="button-row">
-          <button className="button primary" disabled={busy}>
-            Verbindungen speichern
-          </button>
-          <button
-            className="button"
-            type="button"
-            disabled={busy}
-            onClick={() => action({ action: 'generate-webhook-secret' })}
-          >
-            <RefreshCw size={16} /> Webhook-Secret generieren
-          </button>
-        </div>
-      </form>
-      <form
-        className="panel"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          void action({ action: 'privacy-settings', data: Object.fromEntries(form) });
-        }}
-      >
-        <h2>Datenschutzangaben</h2>
-        <p className="muted">
-          Diese Angaben erscheinen auf der öffentlichen Datenschutzseite. Name und ladungsfähige Anschrift
-          müssen zum Betreiber dieser Geza-Instanz passen.
-        </p>
-        {(!formValues.PRIVACY_CONTROLLER_NAME ||
-          !formValues.PRIVACY_CONTROLLER_ADDRESS ||
-          !formValues.PRIVACY_CONTROLLER_EMAIL) && (
-          <p className="error" role="alert">
-            Verantwortlicher, Anschrift und Kontakt-E-Mail müssen vor der öffentlichen Nutzung ergänzt
-            werden.
+      </AdminDisclosure>
+      <AdminDisclosure title={`Verbindungen${demo ? ' · Demo, schreibgeschützt' : ''}`}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            void action({ action: 'settings', data: Object.fromEntries(f) });
+          }}
+        >
+          <p className="muted">
+            Zugangsdaten werden verschlüsselt gespeichert. Geheime Werte bleiben maskiert, bis du sie per Auge
+            einblendest.
           </p>
-        )}
-        <div className="form-grid">
-          <label>
-            Verantwortlicher
+          <div className="form-grid">
+            {fields.map(([key, label]) => (
+              <label key={key}>
+                {label}
+                <span className={`connection-status ${configured[key] ? 'connected' : ''}`}>
+                  {configured[key] ? 'Eingerichtet' : 'Noch offen'}
+                </span>
+                <span className="secret-input">
+                  <input
+                    readOnly={demo}
+                    name={key}
+                    type={sensitive.has(key) && !shown[key] ? 'password' : 'text'}
+                    autoComplete="off"
+                    value={formValues[key] || ''}
+                    onChange={(event) =>
+                      setFormValues((current) => ({ ...current, [key]: event.target.value }))
+                    }
+                  />
+                  {sensitive.has(key) && (
+                    <button
+                      className="icon-button"
+                      type="button"
+                      title={shown[key] ? 'Wert ausblenden' : 'Wert anzeigen'}
+                      aria-label={shown[key] ? 'Wert ausblenden' : 'Wert anzeigen'}
+                      onClick={() => setShown((current) => ({ ...current, [key]: !current[key] }))}
+                    >
+                      {shown[key] ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  )}
+                </span>
+              </label>
+            ))}
+          </div>
+          <label className="checkbox">
             <input
-              name="PRIVACY_CONTROLLER_NAME"
-              maxLength={300}
-              value={formValues.PRIVACY_CONTROLLER_NAME || ''}
-              onChange={(event) =>
-                setFormValues((current) => ({ ...current, PRIVACY_CONTROLLER_NAME: event.target.value }))
+              type="checkbox"
+              checked={formValues.PLEX_RESTORE_WATCHED === '1'}
+              disabled={demo || busy}
+              onChange={(e) =>
+                setFormValues((current) => ({
+                  ...current,
+                  PLEX_RESTORE_WATCHED: e.target.checked ? '1' : '0',
+                }))
               }
             />
+            Gesehen-Status aus Geza in Plex wiederherstellen
           </label>
-          <label>
-            Kontakt-E-Mail
-            <input
-              name="PRIVACY_CONTROLLER_EMAIL"
-              type="email"
-              maxLength={254}
-              value={formValues.PRIVACY_CONTROLLER_EMAIL || ''}
-              onChange={(event) =>
-                setFormValues((current) => ({ ...current, PRIVACY_CONTROLLER_EMAIL: event.target.value }))
-              }
-            />
-          </label>
-          <label>
-            Ladungsfähige Anschrift
-            <textarea
-              name="PRIVACY_CONTROLLER_ADDRESS"
-              rows={4}
-              maxLength={1000}
-              value={formValues.PRIVACY_CONTROLLER_ADDRESS || ''}
-              onChange={(event) =>
-                setFormValues((current) => ({ ...current, PRIVACY_CONTROLLER_ADDRESS: event.target.value }))
-              }
-            />
-          </label>
-          <label>
-            Hosting-Anbieter und Standort
-            <textarea
-              name="PRIVACY_HOSTING_PROVIDER"
-              rows={4}
-              maxLength={500}
-              value={formValues.PRIVACY_HOSTING_PROVIDER || ''}
-              onChange={(event) =>
-                setFormValues((current) => ({ ...current, PRIVACY_HOSTING_PROVIDER: event.target.value }))
-              }
-            />
-          </label>
-        </div>
-        <button className="button primary" disabled={busy || demo}>
-          Datenschutzangaben speichern
-        </button>
-      </form>
+          <input
+            type="hidden"
+            name="PLEX_RESTORE_WATCHED"
+            value={formValues.PLEX_RESTORE_WATCHED === '1' ? '1' : '0'}
+          />
+          <p className="muted small">
+            Bei neuen Bibliothekseinträgen und beim Plex-Scan werden Filme und einzelne Episoden mit einem
+            Anschauereignis in Geza auch in Plex als gesehen markiert. Gezas Anschauhistorie bleibt erhalten;
+            Änderungen daran sind nur manuell möglich. Der Plex-Token muss zu deinem Benutzer gehören.
+          </p>
+          <div className="button-row">
+            <button className="button primary" disabled={busy}>
+              Verbindungen speichern
+            </button>
+            <button
+              className="button"
+              type="button"
+              disabled={busy}
+              onClick={() => action({ action: 'generate-webhook-secret' })}
+            >
+              <RefreshCw size={16} /> Webhook-Secret generieren
+            </button>
+          </div>
+        </form>
+      </AdminDisclosure>
+      <AdminDisclosure title="Datenschutzangaben">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            void action({ action: 'privacy-settings', data: Object.fromEntries(form) });
+          }}
+        >
+          <p className="muted">
+            Diese Angaben erscheinen auf der öffentlichen Datenschutzseite. Name und ladungsfähige Anschrift
+            müssen zum Betreiber dieser Geza-Instanz passen.
+          </p>
+          {(!formValues.PRIVACY_CONTROLLER_NAME ||
+            !formValues.PRIVACY_CONTROLLER_ADDRESS ||
+            !formValues.PRIVACY_CONTROLLER_EMAIL) && (
+            <p className="error" role="alert">
+              Verantwortlicher, Anschrift und Kontakt-E-Mail müssen vor der öffentlichen Nutzung ergänzt
+              werden.
+            </p>
+          )}
+          <div className="form-grid">
+            <label>
+              Verantwortlicher
+              <input
+                name="PRIVACY_CONTROLLER_NAME"
+                maxLength={300}
+                value={formValues.PRIVACY_CONTROLLER_NAME || ''}
+                onChange={(event) =>
+                  setFormValues((current) => ({ ...current, PRIVACY_CONTROLLER_NAME: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Kontakt-E-Mail
+              <input
+                name="PRIVACY_CONTROLLER_EMAIL"
+                type="email"
+                maxLength={254}
+                value={formValues.PRIVACY_CONTROLLER_EMAIL || ''}
+                onChange={(event) =>
+                  setFormValues((current) => ({ ...current, PRIVACY_CONTROLLER_EMAIL: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Ladungsfähige Anschrift
+              <textarea
+                name="PRIVACY_CONTROLLER_ADDRESS"
+                rows={4}
+                maxLength={1000}
+                value={formValues.PRIVACY_CONTROLLER_ADDRESS || ''}
+                onChange={(event) =>
+                  setFormValues((current) => ({ ...current, PRIVACY_CONTROLLER_ADDRESS: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Hosting-Anbieter und Standort
+              <textarea
+                name="PRIVACY_HOSTING_PROVIDER"
+                rows={4}
+                maxLength={500}
+                value={formValues.PRIVACY_HOSTING_PROVIDER || ''}
+                onChange={(event) =>
+                  setFormValues((current) => ({ ...current, PRIVACY_HOSTING_PROVIDER: event.target.value }))
+                }
+              />
+            </label>
+          </div>
+          <button className="button primary" disabled={busy || demo}>
+            Datenschutzangaben speichern
+          </button>
+        </form>
+      </AdminDisclosure>
       {plexConfigured ? (
-        <div className="panel">
-          <h2>Plex-Webhook</h2>
+        <AdminDisclosure title="Plex-Webhook">
           <p className="muted">
             Diese Adresse trägst du in Plex als Webhook ein. Das Secret am Ende gehört nur dir und kann bei
             Bedarf neu erzeugt werden.
@@ -495,97 +494,95 @@ export function AdminControls({
               <input readOnly value={plexIdentityUrl || ''} />
             </label>
           </div>
-        </div>
+        </AdminDisclosure>
       ) : (
-        <div className="panel">
-          <h2>Plex-Funktionen</h2>
+        <AdminDisclosure title="Plex-Funktionen">
           <p className="muted">
             Speichere zuerst Plex-Server-URL und -Token oben unter „Verbindungen“, um Webhook,
             Bibliotheks-Scan und Review-Abgleich zu nutzen.
           </p>
-        </div>
+        </AdminDisclosure>
       )}
-      <form
-        className="panel"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void uploadTrakt(e.currentTarget);
-        }}
-      >
-        <h2>{demo ? 'Trakt-Import ausprobieren' : 'Trakt-Export importieren'}</h2>
-        <p className="muted">
-          Lade die ZIP aus deinem Trakt-Export hoch. Geza entpackt sie, erkennt die passenden JSON-Dateien und
-          importiert Sichtungen, Watchlist, Bewertungen, Reviews und Sammlung.
-        </p>
-        <h3>Einordnung nach dem Import</h3>
-        <p>
-          {plexConfigured
-            ? `Anschließend wird Plex abgeglichen. ${watchedOnly ? 'Vorhandene ungesehene Filme und Serien kommen in die Bucketliste; bei begonnenen Serien nur Staffeln ohne gesehene Episode.' : 'Die automatische Aufnahme des Plex-Bestands ist ausgeschaltet.'}`
-            : 'Du kannst jetzt schon importieren. Collection-Titel ohne eigene Aktivität bleiben zunächst in der Rumpelkammer. Sobald Plex verbunden ist, wird der vorhandene Bestand ohne erneuten Import eingeordnet.'}
-        </p>
-        {!plexConfigured && (
-          <label className="checkbox">
-            <input type="checkbox" name="collectionWishes" />
-            Ungesehene Collection-Titel als Wünsche übernehmen (keine bestätigte Verfügbarkeit)
-          </label>
-        )}
-        {demo && (
-          <p>
-            Nur Vorschau (max. 10 MiB ZIP / 20 MiB JSON): Es werden keine importierten Daten gespeichert. Kein
-            Dublettenabgleich.
+      <AdminDisclosure title={demo ? 'Trakt-Import ausprobieren' : 'Trakt-Export importieren'}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void uploadTrakt(e.currentTarget);
+          }}
+        >
+          <p className="muted">
+            Lade die ZIP aus deinem Trakt-Export hoch. Geza entpackt sie, erkennt die passenden JSON-Dateien
+            und importiert Sichtungen, Watchlist, Bewertungen, Reviews und Sammlung.
           </p>
-        )}
-        <div className="upload-box">
-          <input name="file" type="file" accept=".zip,application/zip" required />
-          <button
-            type="button"
-            className="button"
-            disabled={importing || busy}
-            onClick={(e) => {
-              const form = e.currentTarget.form;
-              if (form?.reportValidity()) void uploadTrakt(form, true);
-            }}
-          >
-            Import-Vorschau
-          </button>
-          <button className="button primary" disabled={importing || busy}>
-            {importing ? 'Import lauft ...' : 'ZIP importieren'}
-          </button>
-        </div>
-        {importReport && (
-          <div className="import-report" role="status">
-            {importReport.plexFollowup && (
-              <p>
-                {importReport.plexFollowup === 'queued'
-                  ? 'Import gespeichert. Plex-Abgleich eingeplant.'
-                  : importReport.plexFollowup === 'failed-to-queue'
-                    ? 'Import gespeichert. Plex-Abgleich konnte nicht eingeplant werden; bitte manuell starten.'
-                    : 'Import gespeichert. Plex-Prüfung erfolgt nach Einrichtung.'}
-              </p>
-            )}
-            <span>
-              Dateien <strong>{importReport.files.toLocaleString('de-DE')}</strong>
-            </span>
-            <span>
-              Titel <strong>{importReport.media.toLocaleString('de-DE')}</strong>
-            </span>
-            <span>
-              Watches <strong>{importReport.watches.toLocaleString('de-DE')}</strong>
-            </span>
-            <span>
-              Bewertungen <strong>{importReport.ratings.toLocaleString('de-DE')}</strong>
-            </span>
-            <span>
-              Reviews <strong>{importReport.reviews.toLocaleString('de-DE')}</strong>
-            </span>
-            <span>
-              Unklare Zeiten <strong>{importReport.unknownDates.toLocaleString('de-DE')}</strong>
-            </span>
+          <h3>Einordnung nach dem Import</h3>
+          <p>
+            {plexConfigured
+              ? `Anschließend wird Plex abgeglichen. ${watchedOnly ? 'Vorhandene ungesehene Filme und Serien kommen in die Bucketliste; bei begonnenen Serien nur Staffeln ohne gesehene Episode.' : 'Die automatische Aufnahme des Plex-Bestands ist ausgeschaltet.'}`
+              : 'Du kannst jetzt schon importieren. Collection-Titel ohne eigene Aktivität bleiben zunächst in der Rumpelkammer. Sobald Plex verbunden ist, wird der vorhandene Bestand ohne erneuten Import eingeordnet.'}
+          </p>
+          {!plexConfigured && (
+            <label className="checkbox">
+              <input type="checkbox" name="collectionWishes" />
+              Ungesehene Collection-Titel als Wünsche übernehmen (keine bestätigte Verfügbarkeit)
+            </label>
+          )}
+          {demo && (
+            <p>
+              Nur Vorschau (max. 10 MiB ZIP / 20 MiB JSON): Es werden keine importierten Daten gespeichert.
+              Kein Dublettenabgleich.
+            </p>
+          )}
+          <div className="upload-box">
+            <input name="file" type="file" accept=".zip,application/zip" required />
+            <button
+              type="button"
+              className="button"
+              disabled={importing || busy}
+              onClick={(e) => {
+                const form = e.currentTarget.form;
+                if (form?.reportValidity()) void uploadTrakt(form, true);
+              }}
+            >
+              Import-Vorschau
+            </button>
+            <button className="button primary" disabled={importing || busy}>
+              {importing ? 'Import lauft ...' : 'ZIP importieren'}
+            </button>
           </div>
-        )}
-      </form>
-      <div className="panel">
-        <h2>Metadaten ergänzen</h2>
+          {importReport && (
+            <div className="import-report" role="status">
+              {importReport.plexFollowup && (
+                <p>
+                  {importReport.plexFollowup === 'queued'
+                    ? 'Import gespeichert. Plex-Abgleich eingeplant.'
+                    : importReport.plexFollowup === 'failed-to-queue'
+                      ? 'Import gespeichert. Plex-Abgleich konnte nicht eingeplant werden; bitte manuell starten.'
+                      : 'Import gespeichert. Plex-Prüfung erfolgt nach Einrichtung.'}
+                </p>
+              )}
+              <span>
+                Dateien <strong>{importReport.files.toLocaleString('de-DE')}</strong>
+              </span>
+              <span>
+                Titel <strong>{importReport.media.toLocaleString('de-DE')}</strong>
+              </span>
+              <span>
+                Watches <strong>{importReport.watches.toLocaleString('de-DE')}</strong>
+              </span>
+              <span>
+                Bewertungen <strong>{importReport.ratings.toLocaleString('de-DE')}</strong>
+              </span>
+              <span>
+                Reviews <strong>{importReport.reviews.toLocaleString('de-DE')}</strong>
+              </span>
+              <span>
+                Unklare Zeiten <strong>{importReport.unknownDates.toLocaleString('de-DE')}</strong>
+              </span>
+            </div>
+          )}
+        </form>
+      </AdminDisclosure>
+      <AdminDisclosure title="Metadaten ergänzen">
         <p className="muted">
           Erst Plex, danach TMDB für Filme und TVDB für Serien. Dein Tagebuch bleibt währenddessen benutzbar.
         </p>
@@ -597,10 +594,9 @@ export function AdminControls({
             Fehlgeschlagene Aufgaben wiederholen
           </button>
         </div>
-      </div>
+      </AdminDisclosure>
       {plexConfigured && (
-        <div className="panel">
-          <h2>Plex-Bibliotheks-Scan</h2>
+        <AdminDisclosure title="Plex-Bibliotheks-Scan">
           <p className="muted">
             Prüft den aktuellen Bestand einschließlich Staffeln. Eine vollständig ungesehene Serie erscheint
             einmal auf der Bucketliste; bei begonnenen Serien nur vorhandene Staffeln ohne gesehene Episode.
@@ -753,11 +749,10 @@ export function AdminControls({
               </ul>
             </div>
           )}
-        </div>
+        </AdminDisclosure>
       )}
       {plexConfigured && (
-        <div className="panel">
-          <h2>Plex-Reviews nachziehen</h2>
+        <AdminDisclosure title="Plex-Reviews nachziehen">
           <p className="muted">
             Ruft für alle Titel mit Plex-Verweis die persönliche Plex-Review erneut ab und speichert sie.
             Läuft im Hintergrund über die Warteschlange, ein erneuter Klick stößt einen frischen Abgleich an.
@@ -771,7 +766,7 @@ export function AdminControls({
               Plex-Reviews für alle Titel abgleichen
             </button>
           </div>
-        </div>
+        </AdminDisclosure>
       )}
       {message && (
         <p className="notice" role="status">

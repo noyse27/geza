@@ -16,7 +16,7 @@ import { diagnosticState } from '@/lib/diagnostics';
 import { webhookHealth } from '@/lib/webhook-health';
 import { commentSettings } from '@/lib/review-comments';
 import { CommentSettings } from '@/components/comment-moderation';
-import { CollectionCleanup } from '@/components/collection-cleanup';
+import { AdminDisclosure } from '@/components/admin-disclosure';
 export const metadata = { title: 'Admin', robots: { index: false, follow: false } };
 export default async function Page() {
   await requireAdmin();
@@ -48,7 +48,7 @@ export default async function Page() {
     nickname,
     status,
   }));
-  const [overview, imports, rumpel, diagnostics, webhookRows, comments, collections] = await Promise.all([
+  const [overview, imports, rumpel, diagnostics, webhookRows, comments] = await Promise.all([
     jobOverview(),
     query('SELECT started_at,finished_at,report FROM import_runs ORDER BY id DESC LIMIT 3'),
     rumpelCounts(),
@@ -62,14 +62,6 @@ export default async function Page() {
         LIMIT 1`,
     ),
     commentSettings(),
-    query<{ id: string; title: string; kind: 'series' | 'special'; members: number }>(
-      `SELECT fs.id::text,fs.title,'series'::text AS kind,count(fsm.media_id)::int AS members
-       FROM film_series fs LEFT JOIN film_series_members fsm ON fsm.series_id=fs.id GROUP BY fs.id
-       UNION ALL
-       SELECT sc.id::text,sc.title,'special'::text AS kind,count(scm.media_id)::int AS members
-       FROM special_collections sc LEFT JOIN special_collection_members scm ON scm.special_id=sc.id GROUP BY sc.id
-       ORDER BY kind,title`,
-    ),
   ]);
   const webhookConfigured = !!(
     settings.PLEX_WEBHOOK_SECRET &&
@@ -133,7 +125,17 @@ export default async function Page() {
         demo={isDemo()}
       />
       <CommentSettings initial={comments} />
-      <CollectionCleanup initial={JSON.parse(JSON.stringify(collections))} />
+      <AdminDisclosure title="Wartung Listen">
+        <p className="muted">Filmreihen und Speziallisten durchsuchen, ändern oder löschen.</p>
+        <div className="button-row">
+          <a className="button" href="/admin/listen/filmreihen">
+            Filmreihen
+          </a>
+          <a className="button" href="/admin/listen/spezial">
+            Spezial
+          </a>
+        </div>
+      </AdminDisclosure>
       <AdminControls
         demo={isDemo()}
         configured={configured}
@@ -156,42 +158,36 @@ export default async function Page() {
         diagnosticUntil={diagnostics.until}
       />
       {isDemo() ? (
-        <section className="panel">
-          <h2>Sicherung und Umzug</h2>
+        <AdminDisclosure title="Sicherung und Umzug">
           <p>
             Geza-Import und vollständiger Export sind in der Demo deaktiviert. Verbindungen zeigen
             ausschließlich Fantasieschlüssel; Änderungen und externe Abfragen sind gesperrt.
           </p>
           <a href="/api/demo/download">demo.geza herunterladen</a>
-        </section>
+        </AdminDisclosure>
       ) : (
         <TransferExport />
       )}
-      <p>
-        <a className="button" href="/admin/rumpelkammer">
-          Rumpelkammer: {(rumpel.movies + rumpel.shows).toLocaleString('de-DE')} Titel ohne Sichtung,
-          Bewertung und Bucketliste aufräumen
-        </a>
-      </p>
-      <p>
-        <a className="button" href="/admin/facetten">
-          Länder und Genres: doppelte Schreibweisen zusammenführen
-        </a>
-      </p>
-      <p>
-        <a className="button" href="/admin/logs">
-          Ereignisprotokoll: Webhooks und Fehler ansehen
-        </a>
-      </p>
-      <p>
-        <a className="button" href="/api/export">
-          Medienauszug als JSON exportieren (kein Umzugsbackup)
-        </a>
-      </p>
+      <AdminDisclosure title="Weitere Wartung und Exporte">
+        <div className="admin-link-list">
+          <a className="button" href="/admin/rumpelkammer">
+            Rumpelkammer: {(rumpel.movies + rumpel.shows).toLocaleString('de-DE')} Titel ohne Sichtung,
+            Bewertung und Bucketliste aufräumen
+          </a>
+          <a className="button" href="/admin/facetten">
+            Länder und Genres: doppelte Schreibweisen zusammenführen
+          </a>
+          <a className="button" href="/admin/logs">
+            Ereignisprotokoll: Webhooks und Fehler ansehen
+          </a>
+          <a className="button" href="/api/export">
+            Medienauszug als JSON exportieren (kein Umzugsbackup)
+          </a>
+        </div>
+      </AdminDisclosure>
       <div className="stats-columns">
         <JobDashboard initial={JSON.parse(JSON.stringify(overview))} />
-        <section className="panel">
-          <h2>Letzte Importe</h2>
+        <AdminDisclosure title="Letzte Importe">
           <p className="small muted">
             Historischer Stand beim Import. Korrekturen ändern diese Zahlen nicht.
           </p>
@@ -225,10 +221,9 @@ export default async function Page() {
           ) : (
             <p className="muted">Noch kein Import durchgeführt.</p>
           )}
-        </section>
+        </AdminDisclosure>
       </div>
-      <section className="panel">
-        <h2>Plex-Webhook</h2>
+      <AdminDisclosure title="Plex-Webhook: Hinweise">
         <p>
           Die Webhook-Adresse wird oben aus deinem gespeicherten Webhook-Geheimnis gebaut. Account-ID,
           Server-UUID und das Geheimnis kannst du in den Verbindungen per Auge sichtbar machen.
@@ -237,7 +232,7 @@ export default async function Page() {
           Der Server-Webhook überträgt Anschauereignisse, Bewertungen und die dazugehörige Plex-Review
           fortlaufend. Für einen einmaligen Abgleich aller Titel siehe „Plex-Reviews nachziehen“ oben.
         </p>
-      </section>
+      </AdminDisclosure>
     </div>
   );
 }

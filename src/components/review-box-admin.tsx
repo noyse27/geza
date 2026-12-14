@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AdminDisclosure } from './admin-disclosure';
 export function ReviewBoxAdmin({
   boxes,
   modules,
@@ -35,8 +36,7 @@ export function ReviewBoxAdmin({
     }
   }
   return (
-    <section className="panel">
-      <h2>Reviewanbieter</h2>
+    <AdminDisclosure title="Reviewanbieter">
       <p>
         Diese Reviewboxen erscheinen auf allen Filmseiten. Automatische Anbieter suchen beim Aufruf eines
         Films im Hintergrund nach dem passenden Review.
@@ -177,6 +177,6 @@ export function ReviewBoxAdmin({
           );
         })}
       </div>
-    </section>
+    </AdminDisclosure>
   );
 }

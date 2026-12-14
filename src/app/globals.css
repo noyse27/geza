@@ -1265,11 +1265,52 @@ nav .active:after {
 .panel > p {
   font-size: 14px;
 }
-.collection-cleanup > div + div {
-  margin-top: 24px;
+.admin-disclosure {
+  padding: 0;
+  overflow: clip;
 }
-.collection-cleanup h3 {
-  margin: 20px 0 8px;
+.admin-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px 28px;
+  cursor: pointer;
+  list-style: none;
+}
+.admin-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.admin-disclosure > summary::after {
+  content: '+';
+  color: var(--accent);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+}
+.admin-disclosure[open] > summary::after {
+  content: '−';
+}
+.admin-disclosure > summary:hover,
+.admin-disclosure > summary:focus-visible {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.admin-disclosure > summary h2 {
+  margin: 0;
+}
+.admin-disclosure-content {
+  padding: 0 28px 28px;
+}
+.admin-disclosure-content > :first-child {
+  margin-top: 0;
+}
+.admin-disclosure-content > p {
+  font-size: 14px;
+}
+.admin-link-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 .cleanup-list {
   list-style: none;
@@ -1287,6 +1328,33 @@ nav .active:after {
 .cleanup-list li > span {
   display: grid;
   gap: 3px;
+}
+.list-maintenance-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  margin-bottom: 20px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.list-maintenance-toolbar input {
+  flex: 1;
+}
+.maintenance-list li {
+  min-height: 70px;
+}
+.maintenance-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .empty {
   padding: 50px 24px;
@@ -3121,5 +3189,28 @@ footer > a:nth-of-type(2) {
 @media (prefers-reduced-motion: reduce) {
   .job-progress:indeterminate {
     visibility: hidden;
+  }
+}
+@media (max-width: 700px) {
+  .admin-disclosure {
+    padding: 0;
+  }
+  .admin-disclosure > summary {
+    padding: 20px;
+  }
+  .admin-disclosure-content {
+    padding: 0 20px 20px;
+  }
+  .list-maintenance-toolbar,
+  .cleanup-list li {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .maintenance-actions {
+    justify-content: flex-start;
+  }
+  .maintenance-actions .button,
+  .maintenance-actions select {
+    flex: 1 1 100%;
   }
 }
