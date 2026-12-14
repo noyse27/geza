@@ -4,20 +4,20 @@
 
 Selbst gehostetes Film- und Serienportal: ein öffentlicher Katalog mit Bewertungen und Reviews und ein privates Anschautagebuch. Besucher stöbern, suchen und lesen ohne Anmeldung; nach dem Login siehst nur du das vollständige Tagebuch samt Statistik und Bearbeitung. Next.js, PostgreSQL und Docker Compose. Die Schrift Syne wird lokal ausgeliefert.
 
-**Aktuelle Version: v1.8.0** · [Releases](https://github.com/noyse27/geza/releases) · [Changelog](#changelog)
+**Aktuelle Version: v1.9.0** · [Releases](https://github.com/noyse27/geza/releases) · [Changelog](#changelog)
 
 ## Funktionen im Überblick
 
 | Bereich                    | Was Geza kann                                                                                                                                                                                                                      |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Katalog**                | Suche, Detailseiten, [Sammlungen](#sammlungen-und-filmreihen) (Filmreihen, Genres, FSK, Länder, Jahre, Bewertungen, Regie, Besetzung), [Serien mit Staffeln und vollständigem Episodenkatalog](#serien-staffeln-und-serienkatalog) |
+| **Katalog**                | Universalsuche, Detailseiten, [Sammlungen](#sammlungen-und-filmreihen) (Filmreihen, „Für Nerds“, Genres, FSK, Länder, Jahre, Bewertungen, Regie, Besetzung), [Serien mit Staffeln und vollständigem Episodenkatalog](#serien-staffeln-und-serienkatalog) |
 | **Bewerten und schreiben** | Zehnerbewertung und Reviews je Film, Serie und Staffel; öffentliche Reviews unterstützen moderierte Kommentare und Reaktionen                                                                                                      |
 | **Teilen**                 | Teilen-Button auf Admin-Detailseiten, [Link-Vorschau](#link-vorschau) mit Cover, Bewertung und Review-Teaser; [RSS-Feed „ABO“](#rss-feed-abo) für neue Bewertungen und Reviews                                                     |
 | **Friends of Geza**        | [Befreundete Instanzen](#friends-of-geza) zeigen sich gegenseitig Bewertung und „Review vorhanden“                                                                                                                                 |
 | **Tagebuch**               | Anschauereignisse, History, öffentliche Statistik, [Trakt-Import](#trakt-import), Plex-Webhook und [Now Playing](#metadaten-und-plex)                                                                                              |
 | **Ordnung**                | [Bucketliste](#metadaten-und-plex) für Ungesehenes, [Rumpelkammer](#rumpelkammer) für Titel ohne Aktivität                                                                                                                         |
 | **Andere Perspektiven**    | [Externe Reviews und Anbieterbewertungen](#externe-reviews-und-anbieterbewertungen) (TMDB, IMDb via Plex, Filmdienst, wortvogel.de, eigene Quellen)                                                                                |
-| **Betrieb**                | [Demomodus](#demomodus), [Serverumzug und Sicherung](#sicherung-und-updates), [Hosting mit Sitemap](#hosting-und-google)                                                                                                           |
+| **Betrieb**                | [Android-App](android/README.md), [Demomodus](#demomodus), [Serverumzug und Sicherung](#sicherung-und-updates), [Hosting mit Sitemap](#hosting-und-google)                                                                       |
 
 ## Inhalt
 
@@ -106,7 +106,9 @@ Die [Review-Anleitung](docs/reviews.md) beschreibt das Schreiben, Verknüpfen un
 
 ## Sammlungen und Filmreihen
 
-Unter **Sammlungen** führen Kacheln für **Filmreihen, Genres, FSK, Länder, Erscheinungsjahre und GEZA-Bewertungen** zu Unterkacheln mit Filmanzahlen. Ein Klick öffnet die entsprechende Filmliste. Jahr, Altersfreigabe, Länder, Genres, GEZA-Bewertung und Filmreihe sind auch auf der Detailseite direkt anklickbar.
+Unter **Sammlungen** führen Kacheln für **Filmreihen, Genres, FSK, Länder, Erscheinungsjahre, GEZA-Bewertungen und „Für Nerds“** zu Unterkacheln mit Filmanzahlen. „Für Nerds“ steht am Ende der Übersicht und enthält frei benannte Speziallisten. Ein Klick öffnet die entsprechende Filmliste. Jahr, Altersfreigabe, Länder, Genres, GEZA-Bewertung und Filmreihe sind auch auf der Detailseite direkt anklickbar.
+
+Im Dialog **Details bearbeiten** kann ein Film einer Filmreihe und bis zu zwei Speziallisten zugeordnet werden. Beide Listentypen besitzen eine eigene Reihenfolge. Unter **Admin → Wartung Listen** lassen sich Filmreihen und Speziallisten durchsuchen, löschen oder nach Bestätigung ineinander umwandeln; bestehende Filmzuordnungen bleiben bei der Umwandlung erhalten.
 
 Die Listen zeigen **50 Filme pro Seite**. Mit „Weitere 50“ und „Vorherige 50“ sind alle Treffer erreichbar; Suche und Sortierung gelten für die gesamte ausgewählte Sammlung. Jeder Film erscheint einmal, unabhängig von seinen Anschauereignissen. Filmreihen verwenden standardmäßig ihre gespeicherte Reihenfolge, die Admins weiterhin bearbeiten können.
 
@@ -148,7 +150,7 @@ Befreundete Geza-Instanzen zeigen sich gegenseitig, ob sie zu einem Titel eine B
 
 ## Rumpelkammer
 
-Die gemeinsame Einordnung trennt Herkunft, Sichtungsbelege, ausdrückliche Wünsche und aktuelle Plex-Verfügbarkeit. Ohne Aktivität oder Wunsch bleibt ein Titel in der **Rumpelkammer**. Sichtungen, Bewertungen, Reviews, manuelle Friend-Reviews und Filmreihen begründen das **Archiv**; ungesehene Wünsche erscheinen auf der **Bucketliste**. Eine Serie kann im Archiv stehen und ihre ungesehene nächste Staffel auf der Bucketliste. Datenbank-Trigger berechnen die Zuordnung auch nach Sichtungskorrekturen neu. Rumpel-Titel sind öffentlich nicht erreichbar; als Admin bleiben sie bearbeitbar.
+Die gemeinsame Einordnung trennt Herkunft, Sichtungsbelege, ausdrückliche Wünsche und aktuelle Plex-Verfügbarkeit. Ohne Aktivität oder Wunsch bleibt ein Titel in der **Rumpelkammer**. Sichtungen, Bewertungen, Reviews, manuelle Friend-Reviews, Filmreihen und Speziallisten begründen das **Archiv**; ungesehene Wünsche erscheinen auf der **Bucketliste**. Eine Serie kann im Archiv stehen und ihre ungesehene nächste Staffel auf der Bucketliste. Datenbank-Trigger berechnen die Zuordnung auch nach Sichtungskorrekturen neu. Rumpel-Titel sind öffentlich nicht erreichbar; als Admin bleiben sie bearbeitbar.
 
 Typische Herkunft: reine `collection-*.json`-Einträge aus Trakt ohne Aktivität. Eine Collection oder Plex-ID beweist keine aktuelle Plex-Verfügbarkeit. Herkunft und Zuordnungsgrund stehen im Admin an jedem Titel. Unter **Admin → Rumpelkammer** (`/admin/rumpelkammer`) lassen sich Titel einzeln oder gesammelt bearbeiten:
 
@@ -403,6 +405,16 @@ Der HTTP-Test nutzt die lokale Admin-Zugangsdatei. Der Skalierungstest erzeugt u
 Lokaler HTTP-Funktionstest für zusätzliche Quellen: `npx tsx scripts/friend-check.ts` (nutzt den lokalen Adminzugang, legt eine temporäre Testquelle an und entfernt sie wieder).
 
 ## Changelog
+
+### v1.9.0
+
+- **Universalsuche und Bucketliste:** Die Startseite durchsucht Katalog, History, Bucketliste und – nach Anmeldung – Rumpelkammer gemeinsam. Die Bucketliste wurde für die tägliche Arbeit neu geordnet.
+- **Android-App:** Die neue schreibgeschützte Begleit-App durchsucht Filme, Serien und Personen und zeigt Bewertungen, Sichtungen, Reviews, Bucketlisten-Status sowie neue Kommentare und Reaktionen. Eigene, widerrufbare App-Tokens halten den Zugriff von Websitzungen getrennt. Migration 033.
+- **„Für Nerds“:** Filme können bis zu zwei frei benannten Speziallisten zugeordnet werden. Die neue Sammlungskategorie steht am Ende der Übersicht; Reihenfolge und Zuordnung lassen sich wie bei Filmreihen pflegen. Migration 034.
+- **Listenwartung:** Filmreihen und Speziallisten lassen sich in einer durchsuchbaren Adminansicht löschen oder mit erhaltenen Filmzuordnungen ineinander umwandeln. Alle Themenblöcke der Admin-Startseite sind standardmäßig eingeklappt.
+- **Zuverlässiger Plex-Abgleich:** Ein regelmäßiger Sicherheitsabgleich fängt ausgebliebene Webhooks ab. Provider-ID-Fallbacks, begrenzte Plex-Anfragen sowie reparierte Staffelabschlüsse und Auftragsaufbewahrung erhöhen die Stabilität. Migration 032.
+- **Sicherheit und Wartung:** Next.js wurde auf 16.4.6 aktualisiert und weitere Abhängigkeiten wurden angehoben.
+- Neue [Releasehinweise](docs/releases/v1.9.0.md) mit Details zu Update und Migrationen.
 
 ### v1.8.0
 
