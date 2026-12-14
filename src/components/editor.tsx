@@ -19,9 +19,11 @@ async function post(body: unknown) {
 export function MediaEditor({
   item,
   seriesOptions = [],
+  specialOptions = [],
 }: {
   item: Media;
   seriesOptions?: { id: string; title: string }[];
+  specialOptions?: { id: string; title: string }[];
 }) {
   const params = useSearchParams();
   const [open, setOpen] = useState(() => params.get('new') === '1'),
@@ -67,6 +69,9 @@ export function MediaEditor({
                     .map((x) => x.trim())
                     .filter(Boolean);
                 data.series = String(form.get('series') || '').trim();
+                data.specials = ['special_1', 'special_2']
+                  .map((name) => String(form.get(name) || '').trim())
+                  .filter((title, index, titles) => title && titles.indexOf(title) === index);
                 data.ids = Object.fromEntries(
                   ['imdb', 'tmdb', 'tvdb'].map((provider) => [
                     provider,
@@ -129,14 +134,45 @@ export function MediaEditor({
                     ))}
                   </datalist>
                 </label>
-                {['imdb', 'tmdb', 'tvdb'].map((provider) => (
+                <label>
+                  IMDb-ID
+                  <input
+                    name="imdb"
+                    defaultValue={item.ids.imdb ?? ''}
+                    pattern="tt[0-9]+"
+                    placeholder="tt1234567"
+                  />
+                </label>
+                <label>
+                  Spezial (maximal 2)
+                  <span className="special-inputs">
+                    {[0, 1].map((index) => (
+                      <input
+                        key={index}
+                        name={`special_${index + 1}`}
+                        list="special-collection-options"
+                        autoComplete="off"
+                        defaultValue={item.specials?.[index]?.title ?? ''}
+                        placeholder={
+                          index === 0 ? 'Spezialliste anlegen oder wählen' : 'Zweite Spezialliste (optional)'
+                        }
+                      />
+                    ))}
+                  </span>
+                  <datalist id="special-collection-options">
+                    {specialOptions.map((special) => (
+                      <option key={special.id} value={special.title} />
+                    ))}
+                  </datalist>
+                </label>
+                {['tvdb', 'tmdb'].map((provider) => (
                   <label key={provider}>
-                    {provider === 'imdb' ? 'IMDb' : provider.toUpperCase()}-ID
+                    {provider.toUpperCase()}-ID
                     <input
                       name={provider}
                       defaultValue={item.ids[provider] ?? ''}
-                      pattern={provider === 'imdb' ? 'tt[0-9]+' : '[1-9][0-9]*'}
-                      placeholder={provider === 'imdb' ? 'tt1234567' : '12345'}
+                      pattern="[1-9][0-9]*"
+                      placeholder="12345"
                     />
                   </label>
                 ))}

@@ -16,6 +16,7 @@ import { diagnosticState } from '@/lib/diagnostics';
 import { webhookHealth } from '@/lib/webhook-health';
 import { commentSettings } from '@/lib/review-comments';
 import { CommentSettings } from '@/components/comment-moderation';
+import { CollectionCleanup } from '@/components/collection-cleanup';
 export const metadata = { title: 'Admin', robots: { index: false, follow: false } };
 export default async function Page() {
   await requireAdmin();
@@ -47,7 +48,7 @@ export default async function Page() {
     nickname,
     status,
   }));
-  const [overview, imports, rumpel, diagnostics, webhookRows, comments] = await Promise.all([
+  const [overview, imports, rumpel, diagnostics, webhookRows, comments, collections] = await Promise.all([
     jobOverview(),
     query('SELECT started_at,finished_at,report FROM import_runs ORDER BY id DESC LIMIT 3'),
     rumpelCounts(),
@@ -61,6 +62,14 @@ export default async function Page() {
         LIMIT 1`,
     ),
     commentSettings(),
+    query<{ id: string; title: string; kind: 'series' | 'special'; members: number }>(
+      `SELECT fs.id::text,fs.title,'series'::text AS kind,count(fsm.media_id)::int AS members
+       FROM film_series fs LEFT JOIN film_series_members fsm ON fsm.series_id=fs.id GROUP BY fs.id
+       UNION ALL
+       SELECT sc.id::text,sc.title,'special'::text AS kind,count(scm.media_id)::int AS members
+       FROM special_collections sc LEFT JOIN special_collection_members scm ON scm.special_id=sc.id GROUP BY sc.id
+       ORDER BY kind,title`,
+    ),
   ]);
   const webhookConfigured = !!(
     settings.PLEX_WEBHOOK_SECRET &&
@@ -124,6 +133,7 @@ export default async function Page() {
         demo={isDemo()}
       />
       <CommentSettings initial={comments} />
+      <CollectionCleanup initial={JSON.parse(JSON.stringify(collections))} />
       <AdminControls
         demo={isDemo()}
         configured={configured}

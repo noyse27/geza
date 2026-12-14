@@ -122,7 +122,13 @@ export async function getMedia(id: string, admin = false) {
   return (
     (
       await query<Media>(
-        `SELECT ${publicColumns},m.catalog_checked_at,m.locked_fields,${admin ? 'm.original_countries,m.original_genres,m.assignment_reason,m.origins,m.bucket_preference,' : ''}fs.id AS series_id,fs.title AS series_title FROM media m LEFT JOIN media p ON p.id=m.parent_id LEFT JOIN film_series_members fsm ON fsm.media_id=m.id LEFT JOIN film_series fs ON fs.id=fsm.series_id WHERE m.id=$1 AND ($2 OR NOT m.rumpel)`,
+        `SELECT ${publicColumns},m.catalog_checked_at,m.locked_fields,${admin ? 'm.original_countries,m.original_genres,m.assignment_reason,m.origins,m.bucket_preference,' : ''}fs.id AS series_id,fs.title AS series_title,
+         COALESCE((SELECT json_agg(json_build_object('id',sc.id::text,'title',sc.title) ORDER BY scm.position,sc.id)
+           FROM special_collection_members scm JOIN special_collections sc ON sc.id=scm.special_id
+           WHERE scm.media_id=m.id),'[]'::json) AS specials
+         FROM media m LEFT JOIN media p ON p.id=m.parent_id
+         LEFT JOIN film_series_members fsm ON fsm.media_id=m.id LEFT JOIN film_series fs ON fs.id=fsm.series_id
+         WHERE m.id=$1 AND ($2 OR NOT m.rumpel)`,
         [id, admin],
       )
     )[0] || null
@@ -130,6 +136,9 @@ export async function getMedia(id: string, admin = false) {
 }
 export async function listFilmSeries() {
   return query<{ id: string; title: string }>('SELECT id,title FROM film_series ORDER BY title');
+}
+export async function listSpecialCollections() {
+  return query<{ id: string; title: string }>('SELECT id,title FROM special_collections ORDER BY title');
 }
 export async function getFilmSeries(id: string) {
   if (!/^\d+$/.test(id)) return null;
@@ -143,6 +152,20 @@ export async function getFilmSeries(id: string) {
     [id],
   );
   return { series, items };
+}
+export async function getSpecialCollection(id: string) {
+  if (!/^\d+$/.test(id)) return null;
+  const [special] = await query<{ id: string; title: string }>(
+    'SELECT id,title FROM special_collections WHERE id=$1',
+    [id],
+  );
+  if (!special) return null;
+  const items = await query<Media>(
+    `SELECT ${cardColumns} FROM special_collection_members scm JOIN media m ON m.id=scm.media_id
+     LEFT JOIN media p ON p.id=m.parent_id WHERE scm.special_id=$1 ORDER BY scm.position`,
+    [id],
+  );
+  return { special, items };
 }
 export async function history(params: URLSearchParams, admin = false, limit = 50) {
   const values: unknown[] = [];

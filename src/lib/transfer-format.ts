@@ -13,6 +13,8 @@ export const dataTables = [
   'provider_ratings',
   'film_series',
   'film_series_members',
+  'special_collections',
+  'special_collection_members',
   'review_boxes',
   'facet_aliases',
   'jobs',
@@ -37,6 +39,8 @@ const tablesSchema = z
     >,
   )
   .extend({
+    special_collections: z.array(row).optional(),
+    special_collection_members: z.array(row).optional(),
     facet_terms: z.array(row).optional(),
     plex_match_decisions: z.array(row).optional(),
     review_commenters: z.array(row).optional(),
@@ -67,6 +71,8 @@ const archiveSchema = z
   .strict();
 export type Archive = Omit<z.infer<typeof archiveSchema>, 'tables'> & {
   tables: z.infer<typeof tablesSchema> & {
+    special_collections: Record<string, unknown>[];
+    special_collection_members: Record<string, unknown>[];
     facet_terms: Record<string, unknown>[];
     plex_match_decisions: Record<string, unknown>[];
     review_commenters: Record<string, unknown>[];
@@ -151,6 +157,8 @@ export function decodeArchive(bytes: Buffer): Archive {
       ...value,
       tables: {
         ...value.tables,
+        special_collections: value.tables.special_collections ?? [],
+        special_collection_members: value.tables.special_collection_members ?? [],
         facet_terms: value.tables.facet_terms ?? [],
         plex_match_decisions: value.tables.plex_match_decisions ?? [],
         review_commenters: value.tables.review_commenters ?? [],

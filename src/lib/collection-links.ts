@@ -7,6 +7,7 @@ export const collectionCategories = {
   rating: 'GEZA-Bewertungen',
   director: 'Regie',
   actor: 'Besetzung',
+  special: 'Für Nerds',
 } as const;
 export type CollectionCategory = keyof typeof collectionCategories;
 export function isCollectionCategory(value: string): value is CollectionCategory {

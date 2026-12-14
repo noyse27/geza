@@ -198,6 +198,7 @@ export async function restoreInstallation(archive: Archive, options: RestoreOpti
       'watches',
       'reviews',
       'film_series',
+      'special_collections',
       'jobs',
       'import_runs',
       'rumpel_deleted',

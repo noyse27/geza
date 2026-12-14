@@ -8,10 +8,14 @@ export function FilmSeriesList({
   seriesId,
   items,
   admin,
+  kind = 'series',
+  emptyText = 'Diese Filmreihe enthält noch keine Filme.',
 }: {
   seriesId: string;
   items: Media[];
   admin: boolean;
+  kind?: 'series' | 'special';
+  emptyText?: string;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -35,7 +39,7 @@ export function FilmSeriesList({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'series-reorder',
+          action: kind === 'series' ? 'series-reorder' : 'special-reorder',
           data: { seriesId, order: order.map((m) => m.id) },
         }),
       });
@@ -91,7 +95,8 @@ export function FilmSeriesList({
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
-                if (dragIndex.current !== null && dragIndex.current !== index) reorder(dragIndex.current, index);
+                if (dragIndex.current !== null && dragIndex.current !== index)
+                  reorder(dragIndex.current, index);
                 dragIndex.current = null;
               }}
             >
@@ -108,7 +113,7 @@ export function FilmSeriesList({
           {order.map((item, index) => (
             <MediaRow key={item.id} item={item} index={index} />
           ))}
-          {!order.length && <div className="empty">Diese Filmreihe enthält noch keine Filme.</div>}
+          {!order.length && <div className="empty">{emptyText}</div>}
         </div>
       )}
     </>
