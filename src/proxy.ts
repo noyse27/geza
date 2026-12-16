@@ -25,6 +25,7 @@ export async function proxy(request: NextRequest) {
   if (
     isDemo() &&
     (path.startsWith('/api/plex/') ||
+      path.startsWith('/api/jellyfin/') ||
       path.startsWith('/api/federation/') ||
       path.startsWith('/api/admin/now-playing/cover'))
   )

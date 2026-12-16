@@ -26,7 +26,7 @@ export function NowPlaying() {
         signal: controller.signal,
         headers: { 'X-Geza-Diagnostic-Client': clientId },
       });
-      if (!response.ok) throw Error('Plex unavailable');
+      if (!response.ok) throw Error('Now Playing unavailable');
       const data = await response.json();
       if (!controller.signal.aborted) {
         setItems(data.items);
@@ -53,7 +53,11 @@ export function NowPlaying() {
   return (
     <section
       className="now-playing"
-      aria-label={items.some((item) => item.simulated) ? 'Simulierte Wiedergabe' : 'Jetzt auf Plex'}
+      aria-label={
+        items.some((item) => item.simulated)
+          ? 'Simulierte Wiedergabe'
+          : `Jetzt auf ${[...new Set(items.map((item) => (item.source === 'jellyfin' ? 'Jellyfin' : 'Plex')))].join(' und ')}`
+      }
     >
       <button
         type="button"
@@ -74,7 +78,7 @@ export function NowPlaying() {
         const minutes = Math.ceil(remaining / 60000);
         const time = `${minutes >= 60 ? `${Math.floor(minutes / 60)} Std. ` : ''}${minutes % 60} Min.`;
         return (
-          <article className="now-playing-card" key={item.id}>
+          <article className="now-playing-card" data-source={item.source} key={item.id}>
             <div className="now-playing-poster">
               {item.poster ? <img src={item.poster} alt="" /> : <Film size={32} />}
             </div>
@@ -86,7 +90,7 @@ export function NowPlaying() {
                   : item.state === 'buffering'
                     ? 'Wird geladen'
                     : 'Now Playing'}{' '}
-                · {item.simulated ? 'Demo · Simuliert' : 'Plex'}
+                · {item.simulated ? 'Demo · Simuliert' : item.source === 'jellyfin' ? 'Jellyfin' : 'Plex'}
               </span>
               <h2>{item.mediaId ? <Link href={`/title/${item.mediaId}`}>{item.title}</Link> : item.title}</h2>
               <p className="muted">{item.subtitle}</p>

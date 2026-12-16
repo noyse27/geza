@@ -84,6 +84,9 @@ jobs:
       - name: Scrobble regression tests
         run: node --import tsx scripts/scrobble-check.ts
 
+      - name: Jellyfin integration regression tests
+        run: npm run test:jellyfin
+
       - name: Feed regression tests
         run: node --import tsx scripts/feed-check.ts
 

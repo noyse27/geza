@@ -6,6 +6,7 @@ import { getSetting, settingKeys } from '@/lib/settings';
 import { query } from '@/lib/db';
 import { plexRequest } from '@/lib/plex';
 import { AdminControls } from '@/components/admin';
+import { JellyfinAdmin } from '@/components/jellyfin-admin';
 import { TransferExport } from '@/components/transfer';
 import { rumpelCounts } from '@/lib/rumpel';
 import { FriendsAdmin } from '@/components/friends-admin';
@@ -81,6 +82,15 @@ export default async function Page() {
     "SELECT available_at,updated_at,status,error FROM jobs WHERE dedupe_key='plex-scan-daily'",
   );
   const [plexSync] = await query("SELECT updated_at,status,error FROM jobs WHERE dedupe_key='plex-sync'");
+  const [jellyfinSync] = await query(
+    "SELECT updated_at,status,error FROM jobs WHERE dedupe_key='jellyfin-sync'",
+  );
+  const [jellyfinSyncLog] = await query(
+    "SELECT context FROM event_logs WHERE source='jellyfin' AND message='Jellyfin-Abgleich abgeschlossen' ORDER BY id DESC LIMIT 1",
+  );
+  const [jellyfinHook] = await query(
+    "SELECT created_at FROM event_logs WHERE source='jellyfin-webhook' AND message='Jellyfin-Webhook empfangen' ORDER BY id DESC LIMIT 1",
+  );
   return (
     <div className="page">
       <div className="page-heading">
@@ -156,6 +166,23 @@ export default async function Page() {
           plexSync ? { updatedAt: plexSync.updated_at, status: plexSync.status, error: plexSync.error } : null
         }
         diagnosticUntil={diagnostics.until}
+      />
+      <JellyfinAdmin
+        demo={isDemo()}
+        values={settings}
+        publicUrl={process.env.PUBLIC_URL || ''}
+        plexRestoreEnabled={settings.PLEX_RESTORE_WATCHED === '1'}
+        lastWebhookAt={jellyfinHook ? new Date(jellyfinHook.created_at).toISOString() : null}
+        sync={
+          jellyfinSync
+            ? {
+                status: jellyfinSync.status,
+                updatedAt: new Date(jellyfinSync.updated_at).toISOString(),
+                error: jellyfinSync.error,
+              }
+            : null
+        }
+        lastSync={jellyfinSyncLog?.context ?? null}
       />
       {isDemo() ? (
         <AdminDisclosure title="Sicherung und Umzug">

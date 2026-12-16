@@ -8,7 +8,7 @@ export function redact(value: unknown, depth = 0): unknown {
     return redact({ name: value.name, message: value.message, cause: value.cause }, depth + 1);
   if (typeof value === 'string')
     return value
-      .replace(/\/api\/plex\/[^\s?"/]+/gi, '/api/plex/[REDACTED]')
+      .replace(/\/api\/(plex|jellyfin)\/[^\s?"/]+/gi, '/api/$1/[REDACTED]')
       .replace(/([?&](?:[^=&\s]*(?:token|key|secret|password|pin)[^=&\s]*)=)[^&\s]+/gi, '$1[REDACTED]')
       .replace(/Bearer\s+[^\s"']+/gi, 'Bearer [REDACTED]')
       .replace(/(https?:\/\/)[^/@\s]+:[^/@\s]+@/gi, '$1[REDACTED]@')

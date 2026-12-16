@@ -389,11 +389,16 @@ export async function processPlex(payload: {
   if (payload.event === 'media.scrobble') {
     const at =
       typeof m.lastViewedAt === 'number' ? watchedTime(new Date(m.lastViewedAt * 1000).toISOString()) : null;
-    await query(
-      `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated) VALUES($1,'plex',$2,$3,$4) ON CONFLICT(source,source_id) DO NOTHING`,
+    const inserted = await query(
+      `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated) VALUES($1,'plex',$2,$3,$4) ON CONFLICT(source,source_id) DO NOTHING RETURNING id`,
       [id, payload.eventId, at || payload.receivedAt, !at],
     );
     if (m.type === 'episode' && parent) await query('SELECT refresh_season_completions($1)', [[parent]]);
+    if (inserted.length) {
+      // Dynamic import: jellyfin-sync itself builds on this module.
+      const { queueJellyfinPush } = await import('./jellyfin-sync');
+      await queueJellyfinPush(id);
+    }
   } else if (payload.event === 'media.rate') {
     await syncPlexUserRating(id, m.userRating, payload.receivedAt, true);
     await syncPlexReview(id, plexIds(m).plex).catch((e) =>

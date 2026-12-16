@@ -16,6 +16,11 @@ export const settingKeys = [
   'PLEX_SCAN_HOUR',
   'PLEX_SYNC_ENABLED',
   'PLEX_RESTORE_WATCHED',
+  'JELLYFIN_URL',
+  'JELLYFIN_API_KEY',
+  'JELLYFIN_USER_ID',
+  'JELLYFIN_WEBHOOK_SECRET',
+  'JELLYFIN_PUSH_WATCHED',
   'FEED_GRACE_MINUTES',
   'INSTANCE_NICKNAME',
   'COMMENTS_ENABLED',
@@ -27,6 +32,8 @@ export const settingKeys = [
   'PRIVACY_CONTROLLER_EMAIL',
   'PRIVACY_HOSTING_PROVIDER',
 ] as const;
+/** Webhook secrets are never exported or restored; a restored instance gets a fresh one. */
+export const webhookSecretKeys: string[] = ['PLEX_WEBHOOK_SECRET', 'JELLYFIN_WEBHOOK_SECRET'];
 export async function getSetting(key: string) {
   if (isDemo())
     return key === 'PLEX_URL' ? 'https://plex.example.invalid' : `demo-fantasie-${key.toLowerCase()}`;

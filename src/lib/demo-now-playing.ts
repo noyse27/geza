@@ -21,6 +21,7 @@ export function demoPlaybackItems(media: DemoPlaybackMedia[], now = Date.now()):
     const paused = item.kind === 'episode';
     return {
       id: `demo-${item.id}`,
+      source: 'plex',
       mediaId: item.id,
       title: item.kind === 'episode' ? item.parent_title || item.title : item.title,
       subtitle:

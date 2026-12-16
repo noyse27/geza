@@ -11,6 +11,7 @@ import {
   syncPlexReview,
   syncPlexUserRating,
 } from './plex';
+import { queueJellyfinPush } from './jellyfin-sync';
 
 type Metadata = Record<string, any>;
 
@@ -102,6 +103,7 @@ async function syncViews(accountId: string, since: number) {
         );
         if (!inserted.length) continue;
         added++;
+        await queueJellyfinPush(id);
         if (m.type === 'episode' && parent) await query('SELECT refresh_season_completions($1)', [[parent]]);
         if (m.type === 'movie')
           await syncPlexReview(id, plexIds(m).plex).catch((error) =>
