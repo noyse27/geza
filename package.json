@@ -35,23 +35,23 @@
     "test:demo:safety": "tsx scripts/demo-safety-check.ts"
   },
   "dependencies": {
-    "@fontsource/syne": "^5.3.0",
+    "@fontsource/syne": "^5.3.1",
     "adm-zip": "^0.6.1",
-    "lucide-react": "^1.64.0",
-    "next": "^16.4.6",
+    "lucide-react": "^1.91.0",
+    "next": "^16.5.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.6.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   }
 }
