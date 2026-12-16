@@ -6,6 +6,8 @@ import { readFile, readdir } from 'node:fs/promises';
 
 // End-to-end check of the Jellyfin integration against a temporary database and fake
 // Jellyfin/Plex servers. Needs DATABASE_URL and permission to create a database.
+// Settings are stored encrypted, so the check needs a key even when CI provides none.
+process.env.SESSION_SECRET ||= 'jellyfin-check-'.padEnd(40, 'x');
 const source = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const name = `geza_jellyfin_${Date.now()}`;
 const url = new URL(process.env.DATABASE_URL!);

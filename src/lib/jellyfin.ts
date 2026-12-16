@@ -3,7 +3,13 @@ import { loggedFetch } from './logging';
 import { getSetting } from './settings';
 import { diagnosticState } from './diagnostics';
 import type { NowPlayingItem } from './now-playing';
-import { PROVIDERS, isJellyfinId, jellyfinProviderIds, normalizeJellyfinId } from './jellyfin-ids';
+import {
+  PROVIDERS,
+  isJellyfinId,
+  jellyfinProviderIds,
+  normalizeJellyfinId,
+  trimTrailingSlashes,
+} from './jellyfin-ids';
 
 export type JellyfinConfig = { url: string; key: string; userId: string };
 export type JellyfinItem = {
@@ -38,7 +44,14 @@ export async function jellyfinConfig(): Promise<JellyfinConfig | null> {
   );
   const user = normalizeJellyfinId(userId);
   if (!url || !key || !isJellyfinId(user)) return null;
-  return { url: url.trim().replace(/\/+$/, ''), key, userId: user };
+  try {
+    // Only plain http(s) servers; no credentials or other schemes in the URL.
+    const parsed = new URL(url.trim());
+    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) return null;
+  } catch {
+    return null;
+  }
+  return { url: trimTrailingSlashes(url.trim()), key, userId: user };
 }
 
 export async function requireJellyfinConfig() {

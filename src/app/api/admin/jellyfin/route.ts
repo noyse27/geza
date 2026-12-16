@@ -4,6 +4,7 @@ import { isDemo, demoBlocked } from '@/lib/demo-mode';
 import { isAdmin, validOrigin } from '@/lib/auth';
 import { getSetting, setSetting } from '@/lib/settings';
 import { redact } from '@/lib/logging';
+import { trimTrailingSlashes } from '@/lib/jellyfin-ids';
 import {
   isJellyfinId,
   jellyfinConfig,
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
       // Test the values from the form, so they can be checked before saving.
       const data = settingsSchema.partial().parse(body.data || {});
       const saved = await jellyfinConfig();
-      const url = (data.JELLYFIN_URL || (await getSetting('JELLYFIN_URL'))).replace(/\/+$/, '');
+      const url = trimTrailingSlashes(data.JELLYFIN_URL || (await getSetting('JELLYFIN_URL')));
       const key = data.JELLYFIN_API_KEY || (await getSetting('JELLYFIN_API_KEY'));
       if (!url || !key) throw Error('Bitte URL und API-Key eintragen.');
       const config = { url, key, userId: saved?.userId || '' };
