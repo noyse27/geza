@@ -194,6 +194,7 @@ test('now playing handles playback states, invalid timing and excludes private P
   };
   assert.deepEqual(playbackItem(raw), {
     id: '42',
+    source: 'plex',
     title: 'Serie',
     subtitle: 'Staffel 0 · Episode 1 · Pilot',
     state: 'paused',

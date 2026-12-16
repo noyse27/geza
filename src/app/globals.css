@@ -162,6 +162,12 @@
   background: var(--surface);
   box-shadow: 0 8px 30px #0003;
 }
+.now-playing-card[data-source='jellyfin'] {
+  border-left: 4px solid #aa5cc3;
+}
+.now-playing-card[data-source='plex'] {
+  border-left: 4px solid #e5a00d;
+}
 .now-playing-poster {
   width: 100px;
   min-height: 140px;

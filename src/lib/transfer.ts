@@ -2,7 +2,7 @@ import { isDemo } from './demo-mode';
 import { randomBytes } from 'node:crypto';
 import { pool } from './db';
 import { decrypt, digest, encrypt } from './security';
-import { settingKeys } from './settings';
+import { settingKeys, webhookSecretKeys } from './settings';
 import { SETUP_LOCK } from './setup';
 import { reviewModules } from './review-modules';
 import {
@@ -41,7 +41,7 @@ export async function exportInstallation(key: string) {
     const settings: Record<string, string> = {};
     const stored = (await client.query('SELECT key,value FROM settings')).rows;
     for (const key of settingKeys) {
-      if (key === 'PLEX_WEBHOOK_SECRET') continue;
+      if (webhookSecretKeys.includes(key)) continue;
       const value = stored.find((r) => r.key === key);
       settings[key] = value ? decrypt(value.value) : process.env[key] || '';
     }
@@ -123,7 +123,7 @@ export async function restoreInstallation(archive: Archive, options: RestoreOpti
   if (
     credentials &&
     Object.keys(credentials.settings).some(
-      (k) => !settingKeys.includes(k as (typeof settingKeys)[number]) || k === 'PLEX_WEBHOOK_SECRET',
+      (k) => !settingKeys.includes(k as (typeof settingKeys)[number]) || webhookSecretKeys.includes(k),
     )
   )
     throw Error('Unbekannte Verbindungseinstellungen im Export.');
@@ -177,12 +177,11 @@ export async function restoreInstallation(archive: Archive, options: RestoreOpti
       error='Beim Umzug pausiert; bei Bedarf im Adminbereich neu starten.' WHERE status IN ('pending','running')`);
     // Populate every key, including empty values, so destination environment fallbacks cannot leak in.
     for (const key of settingKeys) {
-      const value =
-        key === 'PLEX_WEBHOOK_SECRET'
-          ? randomBytes(32).toString('hex')
-          : options.apiKeys
-            ? credentials!.settings[key] || ''
-            : '';
+      const value = webhookSecretKeys.includes(key)
+        ? randomBytes(32).toString('hex')
+        : options.apiKeys
+          ? credentials!.settings[key] || ''
+          : '';
       await client.query('INSERT INTO settings(key,value) VALUES($1,$2)', [key, encrypt(value)]);
     }
     if (options.accounts) {

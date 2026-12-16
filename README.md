@@ -223,6 +223,10 @@ Die Markierung verwendet den auch von [Python PlexAPI verwendeten Scrobble-Endpu
 
 „Änderungen vorab prüfen“ zeigt bis zu 200 Vorher-/Nachher-Zuordnungen und rollt die Vorschau zurück. „Jetzt scannen“ verarbeitet den dann aktuellen Bestand. Bestehende manuelle Bucketlisteneinträge werden durch Migration 019 geschützt; alte automatische Einträge bleiben bis zum nächsten vollständigen Scan erhalten. Auf der Bucketliste können weiterhin per TMDB-Suche manuelle Wünsche ergänzt werden. Weitere technische Entscheidungen und Abnahmekriterien stehen im [Refactoring-Plan](docs/refactoring-import-plex.md).
 
+## Jellyfin
+
+Neben Plex kann Geza Sichtungen aus Jellyfin übernehmen: über das Plugin [jellyfin-plugin-webhook](https://github.com/jellyfin/jellyfin-plugin-webhook) (für genau einen Jellyfin-Benutzer), mit eigener „Now Playing“-Karte für laufende Jellyfin-Wiedergaben und optionaler Weitergabe des Gesehen-Status zwischen Plex und Jellyfin. Ein einmaliger Abgleich markiert alles, was Geza als gesehen kennt, auch in Jellyfin. Einrichtung unter **Admin → Jellyfin**; Details, Ablauf und Prüfung in der [Jellyfin-Anleitung](docs/jellyfin.md).
+
 ## Verarbeitung und Fehler prüfen
 
 Fehlende IDs in einer Plex-Liste werden aus den Detaildaten nachgeladen. Kann ein einzelner
@@ -405,6 +409,10 @@ Der HTTP-Test nutzt die lokale Admin-Zugangsdatei. Der Skalierungstest erzeugt u
 Lokaler HTTP-Funktionstest für zusätzliche Quellen: `npx tsx scripts/friend-check.ts` (nutzt den lokalen Adminzugang, legt eine temporäre Testquelle an und entfernt sie wieder).
 
 ## Changelog
+
+### Unreleased
+
+- **Jellyfin:** Webhook-Anbindung für einen Jellyfin-Benutzer (fertig gesehene Wiedergaben und manuelle „gesehen“-Markierungen), eigene Jellyfin-Karte bei „Now Playing“, optionale Weitergabe des Gesehen-Status Plex ↔ Jellyfin über Geza und ein erster Abgleich, der Jellyfin auf Gezas Stand bringt. Siehe [docs/jellyfin.md](docs/jellyfin.md). Keine Migration.
 
 ### v1.9.0
 

@@ -5,6 +5,7 @@ import { query, pool } from '../src/lib/db';
 import { enrichMedia } from '../src/lib/providers';
 import { discoverFriendReview } from '../src/lib/friend-reviews';
 import { processPlex, processPlexReviewSync } from '../src/lib/plex';
+import { processJellyfin, processJellyfinPush, processJellyfinSync } from '../src/lib/jellyfin-sync';
 import { processPlexScan } from '../src/lib/plex-scan';
 import { processPlexRestore } from '../src/lib/plex-watch-restore';
 import { processPlexPresence } from '../src/lib/plex-presence';
@@ -96,7 +97,7 @@ while (running) {
     const jobs = await query(`WITH claimed AS (
       UPDATE jobs SET status='running',attempts=attempts+1,updated_at=now()
       WHERE id=(SELECT id FROM jobs WHERE status='pending' AND available_at<=now()
-      ORDER BY CASE WHEN kind='facet-recovery' THEN -1 WHEN kind='plex' THEN 0 ELSE 1 END,id
+      ORDER BY CASE WHEN kind='facet-recovery' THEN -1 WHEN kind IN ('plex','jellyfin') THEN 0 ELSE 1 END,id
       FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *
     ), run AS (
       INSERT INTO job_runs(job_id,kind,attempt) SELECT id,kind,attempts FROM claimed RETURNING id,job_id
@@ -140,6 +141,9 @@ while (running) {
               else if (job.kind === 'plex-watch-restore') await processPlexRestore(job.payload);
               else if (job.kind === 'plex-presence') await processPlexPresence(job.payload);
               else if (job.kind === 'plex-sync') await processPlexSync();
+              else if (job.kind === 'jellyfin') await processJellyfin(job.payload);
+              else if (job.kind === 'jellyfin-push') await processJellyfinPush(job.payload);
+              else if (job.kind === 'jellyfin-sync') await processJellyfinSync();
               else throw Error('Unbekannter Aufgabentyp');
               if (measured) {
                 const after = await mediaSnapshot(String(job.payload.mediaId), job.kind);

@@ -1,5 +1,6 @@
 export type NowPlayingItem = {
   id: string;
+  source: 'plex' | 'jellyfin';
   title: string;
   subtitle: string;
   state: 'playing' | 'paused' | 'buffering';
@@ -19,6 +20,7 @@ export function playbackItem(raw: Record<string, any>): NowPlayingItem | null {
   const position = Number(raw.viewOffset);
   return {
     id: String(raw.sessionKey ?? raw.Session?.id ?? raw.ratingKey),
+    source: 'plex',
     title: String(
       raw.type === 'episode' ? raw.grandparentTitle || raw.title : raw.title || 'Unbekannter Titel',
     ),
