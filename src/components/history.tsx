@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { MediaRow } from './media';
 import type { Media } from '@/lib/types';
 import { ScrobbleDialog } from './scrobble-dialog';
+import { usableHistoryCache } from '@/lib/history-cache';
 type Result = { items: Media[]; cursor: string | null };
 export function HistoryBrowser({
   initial,
@@ -32,7 +33,7 @@ export function HistoryBrowser({
     if (stored) {
       try {
         const saved = JSON.parse(stored);
-        if (saved.savedAt && saved.savedAt >= invalidatedAt) {
+        if (usableHistoryCache(saved, invalidatedAt, initial)) {
           setResult(saved.result);
           requestAnimationFrame(() => window.scrollTo(0, saved.scroll));
           return;
