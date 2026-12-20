@@ -16,7 +16,7 @@ import { installationReady } from '../src/lib/setup';
 import { processSeriesCatalog } from '../src/lib/manual-watches';
 import { processFacetRecovery, resumeFacetRecovery } from '../src/lib/facet-recovery';
 import { runContext, mediaSnapshot, changeOutcome, saveJobResult } from '../src/lib/job-history';
-import { cleanupJobHistory } from '../src/lib/job-retention';
+import { cleanupEventLogs, cleanupJobHistory } from '../src/lib/job-retention';
 let running = true;
 process.on('SIGTERM', () => {
   running = false;
@@ -40,8 +40,11 @@ const friendsLoop = (async () => {
     await new Promise((resolve) => setTimeout(resolve, 5000));
   }
 })();
+// Names the last step reached, so a timeout in the log shows where the loop got stuck.
+let phase = 'start';
 while (running) {
   try {
+    phase = 'start';
     if (isDemo()) {
       await maintainDemo();
       await new Promise((r) => setTimeout(r, 5000));
@@ -52,14 +55,24 @@ while (running) {
       continue;
     }
     if (Date.now() - lastCleanup > 3600000) {
-      await query("DELETE FROM event_logs WHERE created_at < now() - interval '14 days'");
-      await cleanupJobHistory();
+      // Maintenance must never block job processing: a cleanup that fails or times out is
+      // retried in an hour instead of restarting the whole loop every few seconds.
       lastCleanup = Date.now();
+      try {
+        await cleanupEventLogs();
+        await cleanupJobHistory();
+      } catch (error) {
+        await logEvent('error', 'worker', 'Aufräumen fehlgeschlagen; nächster Versuch in einer Stunde', {
+          error,
+        });
+      }
     }
+    phase = 'facet-recovery';
     if (!facetRecoveryResumed) {
       await resumeFacetRecovery();
       facetRecoveryResumed = true;
     }
+    phase = 'series-catalog-seed';
     if (Date.now() - lastCatalogSeed > 60000 && (await getSetting('TMDB_TOKEN'))) {
       await query(`INSERT INTO jobs(kind,dedupe_key,payload)
         SELECT 'series-catalog','series-catalog:'||id,jsonb_build_object('mediaId',id::text)
@@ -67,6 +80,7 @@ while (running) {
         ON CONFLICT(dedupe_key) DO NOTHING`);
       lastCatalogSeed = Date.now();
     }
+    phase = 'plex-sync-seed';
     if (Date.now() - lastPlexSyncSeed > PLEX_SYNC_INTERVAL_MINUTES * 60000) {
       // Safety net for missing Plex webhooks; dedupe keeps at most one pending run.
       if (await plexSyncEnabled())
@@ -77,6 +91,7 @@ while (running) {
         );
       lastPlexSyncSeed = Date.now();
     }
+    phase = 'plex-scan-seed';
     if (!plexScanSeeded) {
       // Seeded here instead of a migration so fresh installs keep an empty jobs table (required by demo setup).
       await query(
@@ -88,6 +103,7 @@ while (running) {
       await query("DELETE FROM jobs WHERE dedupe_key='plex-presence-daily' AND status<>'running'");
       plexScanSeeded = true;
     }
+    phase = 'job-claim';
     await query(
       "UPDATE job_runs SET status='interrupted',finished_at=now(),error='Worker hat seit mindestens 10 Minuten nicht geantwortet; erneuter Versuch.' WHERE status='running' AND heartbeat_at<now()-interval '10 minutes'",
     );
@@ -107,6 +123,7 @@ while (running) {
       continue;
     }
     const job = jobs[0];
+    phase = `job ${job.kind}`;
     await query('UPDATE jobs SET active_run_id=$2 WHERE id=$1', [job.id, job.run_id]);
     const daily = job.dedupe_key === 'plex-scan-daily';
     const heartbeat = setInterval(() => {
@@ -243,7 +260,10 @@ while (running) {
     }
     await new Promise((r) => setTimeout(r, 250));
   } catch (error) {
-    await logEvent('error', 'worker', 'Hintergrundprozess gestört; neuer Versuch in 5 Sekunden', { error });
+    await logEvent('error', 'worker', 'Hintergrundprozess gestört; neuer Versuch in 5 Sekunden', {
+      phase,
+      error,
+    });
     await new Promise((r) => setTimeout(r, 5000));
   }
 }
