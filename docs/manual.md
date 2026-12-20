@@ -78,6 +78,8 @@ Unter **Offene Importfälle prüfen** sind außerdem ungeklärte Anschauzeitpunk
 
 Sind Webhook-Geheimnis, Account-ID und Server-UUID eingerichtet, weist der Admin-Bereich nach 48 Stunden ohne empfangenes Plex-Ereignis darauf hin. Wurde noch nie ein Webhook empfangen, kurz eine Wiedergabe in Plex starten. Bleibt auch danach der Eingang aus, zuerst die in Plex hinterlegte Webhook-Adresse und anschließend das Ereignisprotokoll prüfen.
 
+**Jellyfin:** Sichtungen aus Jellyfin kommen über das Plugin „Webhook“ an (Admin → Jellyfin, [Anleitung](jellyfin.md)). Auch hier hilft das Ereignisprotokoll (Quelle `jellyfin-webhook`) bei der Fehlersuche. Laufen unter **Admin → Aufträge** keine Aufträge mehr durch, prüfe, ob der Worker läuft und ob im Ereignisprotokoll „Hintergrundprozess gestört“ steht; das Feld `phase` nennt dann den Schritt, an dem er hängt.
+
 Für schwer nachvollziehbare Plex-Zugriffe lässt sich unter **Admin → Fehlerdiagnose** die erweiterte Protokollierung für 1, 6 oder 24 Stunden aktivieren; sie endet automatisch. Der JSON-Export der letzten sechs Stunden bündelt das Ereignisprotokoll, Plex-Zugriffszahlen und zugehörige Auftragsläufe. Tokens, Secrets und vollständige Webhook-Inhalte werden nicht aufgenommen. Die Diagnose nur während der Fehlersuche einschalten und den Export bei einer Supportanfrage mitsenden.
 
 ## Fehlende Gesehen-Markierungen in Plex wiederherstellen
