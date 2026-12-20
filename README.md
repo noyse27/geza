@@ -4,7 +4,7 @@
 
 Selbst gehostetes Film- und Serienportal: ein öffentlicher Katalog mit Bewertungen und Reviews und ein privates Anschautagebuch. Besucher stöbern, suchen und lesen ohne Anmeldung; nach dem Login siehst nur du das vollständige Tagebuch samt Statistik und Bearbeitung. Next.js, PostgreSQL und Docker Compose. Die Schrift Syne wird lokal ausgeliefert.
 
-**Aktuelle Version: v1.9.0** · [Releases](https://github.com/noyse27/geza/releases) · [Changelog](#changelog)
+**Aktuelle Version: v1.10.0** · [Releases](https://github.com/noyse27/geza/releases) · [Changelog](#changelog)
 
 ## Funktionen im Überblick
 
@@ -14,7 +14,7 @@ Selbst gehostetes Film- und Serienportal: ein öffentlicher Katalog mit Bewertun
 | **Bewerten und schreiben** | Zehnerbewertung und Reviews je Film, Serie und Staffel; öffentliche Reviews unterstützen moderierte Kommentare und Reaktionen                                                                                                      |
 | **Teilen**                 | Teilen-Button auf Admin-Detailseiten, [Link-Vorschau](#link-vorschau) mit Cover, Bewertung und Review-Teaser; [RSS-Feed „ABO“](#rss-feed-abo) für neue Bewertungen und Reviews                                                     |
 | **Friends of Geza**        | [Befreundete Instanzen](#friends-of-geza) zeigen sich gegenseitig Bewertung und „Review vorhanden“                                                                                                                                 |
-| **Tagebuch**               | Anschauereignisse, History, öffentliche Statistik, [Trakt-Import](#trakt-import), Plex-Webhook und [Now Playing](#metadaten-und-plex)                                                                                              |
+| **Tagebuch**               | Anschauereignisse, History, öffentliche Statistik, [Trakt-Import](#trakt-import), Plex-Webhook, [Jellyfin-Anbindung](#jellyfin) und [Now Playing](#metadaten-und-plex)                                                                                              |
 | **Ordnung**                | [Bucketliste](#metadaten-und-plex) für Ungesehenes, [Rumpelkammer](#rumpelkammer) für Titel ohne Aktivität                                                                                                                         |
 | **Andere Perspektiven**    | [Externe Reviews und Anbieterbewertungen](#externe-reviews-und-anbieterbewertungen) (TMDB, IMDb via Plex, Filmdienst, wortvogel.de, eigene Quellen)                                                                                |
 | **Betrieb**                | [Android-App](android/README.md), [Demomodus](#demomodus), [Serverumzug und Sicherung](#sicherung-und-updates), [Hosting mit Sitemap](#hosting-und-google)                                                                       |
@@ -410,9 +410,13 @@ Lokaler HTTP-Funktionstest für zusätzliche Quellen: `npx tsx scripts/friend-ch
 
 ## Changelog
 
-### Unreleased
+### v1.10.0
 
 - **Jellyfin:** Webhook-Anbindung für einen Jellyfin-Benutzer (fertig gesehene Wiedergaben und manuelle „gesehen“-Markierungen), eigene Jellyfin-Karte bei „Now Playing“, optionale Weitergabe des Gesehen-Status Plex ↔ Jellyfin über Geza und ein erster Abgleich, der Jellyfin auf Gezas Stand bringt. Siehe [docs/jellyfin.md](docs/jellyfin.md). Keine Migration.
+- **Worker-Fix:** Das stündliche Aufräumen blockiert die Jobverarbeitung nicht mehr (zuvor Endlosschleife bei Zeitüberschreitung, dadurch blieben auch Webhooks unverarbeitet); alte Protokolleinträge werden in Portionen gelöscht.
+- **History-Fix:** Der Browser-Cache überdeckt neue Sichtungen aus Webhooks nicht mehr.
+- Abhängigkeiten aktualisiert (u. a. Next.js 16.5.3, TypeScript 7.1.2).
+- Neue [Releasehinweise](docs/releases/v1.10.0.md).
 
 ### v1.9.0
 
