@@ -37,3 +37,23 @@ export async function cleanupJobHistory() {
   );
   return { runs: deletedRuns.length, jobs: deletedJobs.length };
 }
+
+const EVENT_LOG_BATCH = 5000;
+/**
+ * Deletes event-log rows older than 14 days in small batches. One big DELETE can exceed the
+ * statement timeout on a large log table; every batch is short, and a failed run resumes later.
+ */
+export async function cleanupEventLogs(maxBatches = 200) {
+  let deleted = 0;
+  for (let batch = 0; batch < maxBatches; batch++) {
+    const rows = await query<{ id: string }>(
+      `DELETE FROM event_logs WHERE id IN (
+         SELECT id FROM event_logs WHERE created_at < now() - interval '14 days'
+         ORDER BY created_at LIMIT ${EVENT_LOG_BATCH}
+       ) RETURNING id::text`,
+    );
+    deleted += rows.length;
+    if (rows.length < EVENT_LOG_BATCH) break;
+  }
+  return deleted;
+}
