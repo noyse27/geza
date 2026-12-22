@@ -1271,6 +1271,20 @@ nav .active:after {
 .panel > p {
   font-size: 14px;
 }
+.admin-topic {
+  margin-top: 40px;
+  scroll-margin-top: 100px;
+}
+.admin-topic > h2 {
+  margin: 0 0 16px;
+  font-size: 1.35rem;
+}
+.admin-topic .admin-disclosure {
+  margin-bottom: 12px;
+}
+.admin-topic > .button {
+  margin-bottom: 12px;
+}
 .admin-disclosure {
   padding: 0;
   overflow: clip;

@@ -122,30 +122,6 @@ export default async function Page() {
           </span>
         </aside>
       )}
-      <div id="reviewanbieter">
-        <ReviewBoxAdmin
-          boxes={JSON.parse(JSON.stringify(boxes))}
-          modules={reviewModules.map(({ id, name }) => ({ id, name }))}
-        />
-      </div>
-      <FriendsAdmin
-        friends={friends}
-        enabled={federationEnabled()}
-        nickname={await instanceNickname()}
-        demo={isDemo()}
-      />
-      <CommentSettings initial={comments} />
-      <AdminDisclosure title="Wartung Listen">
-        <p className="muted">Filmreihen und Speziallisten durchsuchen, ändern oder löschen.</p>
-        <div className="button-row">
-          <a className="button" href="/admin/listen/filmreihen">
-            Filmreihen
-          </a>
-          <a className="button" href="/admin/listen/spezial">
-            Spezial
-          </a>
-        </div>
-      </AdminDisclosure>
       <AdminControls
         demo={isDemo()}
         configured={configured}
@@ -166,100 +142,134 @@ export default async function Page() {
           plexSync ? { updatedAt: plexSync.updated_at, status: plexSync.status, error: plexSync.error } : null
         }
         diagnosticUntil={diagnostics.until}
-      />
-      <JellyfinAdmin
-        demo={isDemo()}
-        values={settings}
-        publicUrl={process.env.PUBLIC_URL || ''}
-        plexRestoreEnabled={settings.PLEX_RESTORE_WATCHED === '1'}
-        lastWebhookAt={jellyfinHook ? new Date(jellyfinHook.created_at).toISOString() : null}
-        sync={
-          jellyfinSync
-            ? {
-                status: jellyfinSync.status,
-                updatedAt: new Date(jellyfinSync.updated_at).toISOString(),
-                error: jellyfinSync.error,
+        jellyfin={
+          <>
+            <JellyfinAdmin
+              demo={isDemo()}
+              values={settings}
+              publicUrl={process.env.PUBLIC_URL || ''}
+              plexRestoreEnabled={settings.PLEX_RESTORE_WATCHED === '1'}
+              lastWebhookAt={jellyfinHook ? new Date(jellyfinHook.created_at).toISOString() : null}
+              sync={
+                jellyfinSync
+                  ? {
+                      status: jellyfinSync.status,
+                      updatedAt: new Date(jellyfinSync.updated_at).toISOString(),
+                      error: jellyfinSync.error,
+                    }
+                  : null
               }
-            : null
+              lastSync={jellyfinSyncLog?.context ?? null}
+            />
+          </>
         }
-        lastSync={jellyfinSyncLog?.context ?? null}
-      />
-      {isDemo() ? (
-        <AdminDisclosure title="Sicherung und Umzug">
-          <p>
-            Geza-Import und vollständiger Export sind in der Demo deaktiviert. Verbindungen zeigen
-            ausschließlich Fantasieschlüssel; Änderungen und externe Abfragen sind gesperrt.
-          </p>
-          <a href="/api/demo/download">demo.geza herunterladen</a>
-        </AdminDisclosure>
-      ) : (
-        <TransferExport />
-      )}
-      <AdminDisclosure title="Weitere Wartung und Exporte">
-        <div className="admin-link-list">
-          <a className="button" href="/admin/rumpelkammer">
-            Rumpelkammer: {(rumpel.movies + rumpel.shows).toLocaleString('de-DE')} Titel ohne Sichtung,
-            Bewertung und Bucketliste aufräumen
-          </a>
-          <a className="button" href="/admin/facetten">
-            Länder und Genres: doppelte Schreibweisen zusammenführen
-          </a>
-          <a className="button" href="/admin/logs">
-            Ereignisprotokoll: Webhooks und Fehler ansehen
-          </a>
-          <a className="button" href="/api/export">
-            Medienauszug als JSON exportieren (kein Umzugsbackup)
-          </a>
-        </div>
-      </AdminDisclosure>
-      <div className="stats-columns">
-        <JobDashboard initial={JSON.parse(JSON.stringify(overview))} />
-        <AdminDisclosure title="Letzte Importe">
-          <p className="small muted">
-            Historischer Stand beim Import. Korrekturen ändern diese Zahlen nicht.
-          </p>
-          <p>
-            <a href="/admin/issues">Aktuell offene Fälle prüfen und bearbeiten</a>
-          </p>
-          {imports.length ? (
-            imports.map((r, i) => (
-              <div key={i}>
-                <p>{new Date(r.started_at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}</p>
-                <p className="muted">
-                  {r.report?.watches?.toLocaleString('de-DE')} Ereignisse ·{' '}
-                  {r.report?.ratings?.toLocaleString('de-DE')} Bewertungen · {r.report?.reviews} Kommentare
-                </p>
-                {r.report?.rumpel != null && (
-                  <p className="small muted">
-                    {r.report.rumpel.toLocaleString('de-DE')} Titel in der Rumpelkammer
-                    {r.report.skippedDeleted
-                      ? ` · ${r.report.skippedDeleted.toLocaleString('de-DE')} gelöschte übersprungen`
-                      : ''}
-                    .
-                  </p>
-                )}
-                <p className="small muted">
-                  {r.report?.unknownDates} ungeklärte Anschauzeitpunkte bleiben erhalten.{' '}
-                  {r.report?.providerCollisions?.length || 0} mehrfach zugeordnete Plex-IDs werden beim
-                  Abgleich nicht automatisch zusammengeführt.
-                </p>
+        community={
+          <>
+            <div id="reviewanbieter">
+              <ReviewBoxAdmin
+                boxes={JSON.parse(JSON.stringify(boxes))}
+                modules={reviewModules.map(({ id, name }) => ({ id, name }))}
+              />
+            </div>
+            <FriendsAdmin
+              friends={friends}
+              enabled={federationEnabled()}
+              nickname={await instanceNickname()}
+              demo={isDemo()}
+            />
+            <CommentSettings initial={comments} />
+          </>
+        }
+        library={
+          <>
+            <AdminDisclosure title="Wartung Listen">
+              <p className="muted">Filmreihen und Speziallisten durchsuchen, ändern oder löschen.</p>
+              <div className="button-row">
+                <a className="button" href="/admin/listen/filmreihen">
+                  Filmreihen
+                </a>
+                <a className="button" href="/admin/listen/spezial">
+                  Spezial
+                </a>
               </div>
-            ))
-          ) : (
-            <p className="muted">Noch kein Import durchgeführt.</p>
-          )}
-        </AdminDisclosure>
-      </div>
-      <AdminDisclosure title="Plex-Webhook: Hinweise">
-        <p>
-          Die Webhook-Adresse wird oben aus deinem gespeicherten Webhook-Geheimnis gebaut. Account-ID,
-          Server-UUID und das Geheimnis kannst du in den Verbindungen per Auge sichtbar machen.
-        </p>
-        <p className="muted small">
-          Der Server-Webhook überträgt Anschauereignisse, Bewertungen und die dazugehörige Plex-Review
-          fortlaufend. Für einen einmaligen Abgleich aller Titel siehe „Plex-Reviews nachziehen“ oben.
-        </p>
-      </AdminDisclosure>
+            </AdminDisclosure>
+            <AdminDisclosure title="Titel, Länder und Genres aufräumen">
+              {' '}
+              <div className="admin-link-list">
+                <a className="button" href="/admin/rumpelkammer">
+                  Rumpelkammer: {(rumpel.movies + rumpel.shows).toLocaleString('de-DE')} Titel ohne Sichtung,
+                  Bewertung und Bucketliste aufräumen
+                </a>
+                <a className="button" href="/admin/facetten">
+                  Länder und Genres: doppelte Schreibweisen zusammenführen
+                </a>
+              </div>
+            </AdminDisclosure>
+          </>
+        }
+        transfer={
+          <>
+            {isDemo() ? (
+              <AdminDisclosure title="Sicherung und Umzug">
+                <p>
+                  Geza-Import und vollständiger Export sind in der Demo deaktiviert. Verbindungen zeigen
+                  ausschließlich Fantasieschlüssel; Änderungen und externe Abfragen sind gesperrt.
+                </p>
+                <a href="/api/demo/download">demo.geza herunterladen</a>
+              </AdminDisclosure>
+            ) : (
+              <TransferExport />
+            )}
+            <a className="button" href="/api/export">
+              Medienauszug als JSON exportieren (kein Umzugsbackup)
+            </a>
+            <AdminDisclosure title="Letzte Importe">
+              <p className="small muted">
+                Historischer Stand beim Import. Korrekturen ändern diese Zahlen nicht.
+              </p>
+              <p>
+                <a href="/admin/issues">Aktuell offene Fälle prüfen und bearbeiten</a>
+              </p>
+              {imports.length ? (
+                imports.map((r, i) => (
+                  <div key={i}>
+                    <p>{new Date(r.started_at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}</p>
+                    <p className="muted">
+                      {r.report?.watches?.toLocaleString('de-DE')} Ereignisse ·{' '}
+                      {r.report?.ratings?.toLocaleString('de-DE')} Bewertungen · {r.report?.reviews}{' '}
+                      Kommentare
+                    </p>
+                    {r.report?.rumpel != null && (
+                      <p className="small muted">
+                        {r.report.rumpel.toLocaleString('de-DE')} Titel in der Rumpelkammer
+                        {r.report.skippedDeleted
+                          ? ` · ${r.report.skippedDeleted.toLocaleString('de-DE')} gelöschte übersprungen`
+                          : ''}
+                        .
+                      </p>
+                    )}
+                    <p className="small muted">
+                      {r.report?.unknownDates} ungeklärte Anschauzeitpunkte bleiben erhalten.{' '}
+                      {r.report?.providerCollisions?.length || 0} mehrfach zugeordnete Plex-IDs werden beim
+                      Abgleich nicht automatisch zusammengeführt.
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <p className="muted">Noch kein Import durchgeführt.</p>
+              )}
+            </AdminDisclosure>
+          </>
+        }
+        jobs={
+          <>
+            <JobDashboard initial={JSON.parse(JSON.stringify(overview))} />
+            <a className="button" href="/admin/logs">
+              Ereignisprotokoll: Webhooks und Fehler ansehen
+            </a>
+          </>
+        }
+      />
     </div>
   );
 }
