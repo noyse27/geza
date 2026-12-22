@@ -240,6 +240,9 @@ test('Filmdienst falls back to the rendered star rating when the JSON-LD review 
     '</script>' +
     '<div class="star-rating text-primary" title="1,5 Sterne"><span class="glyphicon glyphicon-star"></span></div>';
   assert.deepEqual(parseFilmdienst(html, ['Stockholm Bloodbath'], 2024), { rating: 1.5 });
+  // Singular form: Filmdienst renders "1 Stern" (not "1 Sterne") for a one-star review.
+  const oneStar = html.replace('1,5 Sterne', '1 Stern');
+  assert.deepEqual(parseFilmdienst(oneStar, ['Stockholm Bloodbath'], 2024), { rating: 1 });
   const noStars = html.replace('1,5 Sterne', '');
   assert.deepEqual(parseFilmdienst(noStars, ['Stockholm Bloodbath'], 2024), { rating: null });
 });
