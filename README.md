@@ -189,11 +189,25 @@ Auf Episoden- und Staffelseiten können angemeldete Admins über **Zuordnung kor
 
 Regressionstest mit einer automatisch angelegten und anschließend entfernten Testdatenbank: `node --import tsx scripts/assignment-check.ts` (benötigt `DATABASE_URL` und Berechtigung zum Anlegen einer Datenbank).
 
-Unter **Admin → Verbindungen** TMDB Read Access Token, optional TVDB API-Key/PIN und Plex-URL/Token eintragen. Zugangsdaten werden mit `SESSION_SECRET` verschlüsselt gespeichert. Leere Felder behalten bestehende Werte. Alternativ funktionieren die Umgebungsvariablen aus `.env.example`.
+Unter **Admin → Verbindungen** den TMDB Read Access Token und optional TVDB API-Key/PIN eintragen. Geza verschlüsselt gespeicherte Zugangsdaten mit `SESSION_SECRET`. Leere Felder behalten bestehende Werte. Alternativ funktionieren die Umgebungsvariablen aus `.env.example`.
 
 Danach **Fehlende Metadaten laden** wählen. Priorität je Feld: manuelle Korrektur → Plex → TVDB bei Serien → TMDB. Jüngste Anschauereignisse werden zuerst bearbeitet. Der Hintergrundprozess wiederholt Fehler; Suche und History warten nicht auf Provider. Cover stammen ausschließlich von TMDB, ersatzweise TVDB. Angepasste Plex-Cover werden weder importiert noch bei Webhooks übernommen; bereits importierte Plex-Cover werden durch Migration 007 entfernt und zur Neuanreicherung vorgemerkt.
 
-Für Webhooks müssen zusätzlich Account-ID, Server-UUID und ein zufälliges Webhook-Geheimnis gesetzt sein:
+### Plex verbinden
+
+Die Anmeldung über Plex ist optional. Sie verbindet Geza mit deinem Medienserver. Für den Geza-Adminbereich verwendest du weiterhin deinen bisherigen Login.
+
+1. Unter **Admin → Verbindungen** auf **Mit Plex verbinden** klicken.
+2. Im neuen Fenster bei Plex anmelden und Geza den Zugriff erlauben. Falls der Browser das Fenster blockiert, den angezeigten Anmeldelink öffnen.
+3. Zurück in Geza einen eigenen Plex-Server auswählen. Geza prüft die HTTPS-Verbindung und die Server-UUID, speichert die Zugangsdaten und startet den Bibliotheks-Scan.
+
+Über **Verbindung testen** kannst du Konto, Server und beide IDs prüfen. Unter **Erweiterte Plex-Einstellungen · manuelle Einrichtung** kannst du URL, Token, Account-ID und Server-UUID auch selbst eintragen, etwa für eine interne Docker-Adresse.
+
+**Bestehende Installationen** benötigen keine erneute Anmeldung. Beim nächsten Historienabgleich ermittelt Geza die lokale Account-ID automatisch und speichert die Zuordnung für diese Verbindung. Die bisherige Account-ID bleibt erhalten. Bei einem Serverwechsel prüfe die Bibliotheksauswahl und aktiviere die Wiederherstellung des Gesehen-Status bei Bedarf erneut.
+
+### Plex-Webhooks
+
+Bei der Plex-Anmeldung übernimmt Geza Account-ID und Server-UUID und erzeugt bei Bedarf ein Webhook-Geheimnis. Bei manueller Einrichtung diese Werte selbst setzen. In beiden Fällen die Adresse aus **Admin → Plex-Webhook** kopieren und in Plex als Webhook hinterlegen.
 
 ```text
 https://<url>[:<port>]/api/plex/DEIN-WEBHOOK-GEHEIMNIS

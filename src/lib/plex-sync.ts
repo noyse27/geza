@@ -1,3 +1,4 @@
+import { historyAccount } from './plex-connection';
 import { query } from './db';
 import { logEvent } from './logging';
 import { getSetting, setSetting } from './settings';
@@ -56,7 +57,7 @@ async function* pages(path: string, purpose: string) {
  */
 export async function processPlexSync() {
   if (!(await plexSyncEnabled())) return;
-  const accountId = await getSetting('PLEX_ACCOUNT_ID');
+  const accountId = await historyAccount();
   const startedAt = Math.floor(Date.now() / 1000);
   const cursor = Number(await getSetting('PLEX_SYNC_AT'));
   const since =
@@ -73,7 +74,11 @@ export async function processPlexSync() {
 }
 
 async function syncViews(accountId: string, since: number) {
-  const params = new URLSearchParams({ accountID: accountId, sort: 'viewedAt:asc', viewedAt: `>=${since}` });
+  const params = new URLSearchParams({
+    accountID: accountId,
+    sort: 'viewedAt:asc',
+    'viewedAt>': String(since),
+  });
   let added = 0;
   let failed = 0;
   for await (const page of pages(`/status/sessions/history/all?${params}`, 'plex-sync-history'))

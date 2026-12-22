@@ -1,4 +1,5 @@
 'use client';
+import { PlexConnect } from './plex-connect';
 import { Copy, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -278,6 +279,7 @@ export function AdminControls({
         </div>
       </AdminDisclosure>
       <AdminDisclosure title={`Verbindungen${demo ? ' · Demo, schreibgeschützt' : ''}`}>
+        {!demo && <PlexConnect connected={plexConfigured} />}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -289,39 +291,53 @@ export function AdminControls({
             Zugangsdaten werden verschlüsselt gespeichert. Geheime Werte bleiben maskiert, bis du sie per Auge
             einblendest.
           </p>
-          <div className="form-grid">
-            {fields.map(([key, label]) => (
-              <label key={key}>
-                {label}
-                <span className={`connection-status ${configured[key] ? 'connected' : ''}`}>
-                  {configured[key] ? 'Eingerichtet' : 'Noch offen'}
-                </span>
-                <span className="secret-input">
-                  <input
-                    readOnly={demo}
-                    name={key}
-                    type={sensitive.has(key) && !shown[key] ? 'password' : 'text'}
-                    autoComplete="off"
-                    value={formValues[key] || ''}
-                    onChange={(event) =>
-                      setFormValues((current) => ({ ...current, [key]: event.target.value }))
-                    }
-                  />
-                  {sensitive.has(key) && (
-                    <button
-                      className="icon-button"
-                      type="button"
-                      title={shown[key] ? 'Wert ausblenden' : 'Wert anzeigen'}
-                      aria-label={shown[key] ? 'Wert ausblenden' : 'Wert anzeigen'}
-                      onClick={() => setShown((current) => ({ ...current, [key]: !current[key] }))}
-                    >
-                      {shown[key] ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  )}
-                </span>
-              </label>
-            ))}
-          </div>
+          {[false, true].map((plex) => {
+            const inputs = (
+              <div className="form-grid">
+                {fields
+                  .filter(([key]) => key.startsWith('PLEX_') === plex)
+                  .map(([key, label]) => (
+                    <label key={key}>
+                      {label}
+                      <span className={`connection-status ${configured[key] ? 'connected' : ''}`}>
+                        {configured[key] ? 'Eingerichtet' : 'Noch offen'}
+                      </span>
+                      <span className="secret-input">
+                        <input
+                          readOnly={demo}
+                          name={key}
+                          type={sensitive.has(key) && !shown[key] ? 'password' : 'text'}
+                          autoComplete="off"
+                          value={formValues[key] || ''}
+                          onChange={(event) =>
+                            setFormValues((current) => ({ ...current, [key]: event.target.value }))
+                          }
+                        />
+                        {sensitive.has(key) && (
+                          <button
+                            className="icon-button"
+                            type="button"
+                            title={shown[key] ? 'Wert ausblenden' : 'Wert anzeigen'}
+                            aria-label={shown[key] ? 'Wert ausblenden' : 'Wert anzeigen'}
+                            onClick={() => setShown((current) => ({ ...current, [key]: !current[key] }))}
+                          >
+                            {shown[key] ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        )}
+                      </span>
+                    </label>
+                  ))}
+              </div>
+            );
+            return plex ? (
+              <details key="plex">
+                <summary>Erweiterte Plex-Einstellungen · manuelle Einrichtung</summary>
+                {inputs}
+              </details>
+            ) : (
+              <div key="providers">{inputs}</div>
+            );
+          })}{' '}
           <label className="checkbox">
             <input
               type="checkbox"
