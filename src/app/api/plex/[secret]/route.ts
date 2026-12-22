@@ -1,3 +1,4 @@
+import { historyAccount } from '@/lib/plex-connection';
 import { isDemo, demoBlocked } from '@/lib/demo-mode';
 import { logContext, logEvent } from '@/lib/logging';
 import { getSetting } from '@/lib/settings';
@@ -54,13 +55,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ secret:
         raw = JSON.parse(String(f.get('payload')));
       } else raw = JSON.parse(buffer.toString());
       if (!raw || typeof raw !== 'object') return respond(400, 'Webhook-Payload muss ein Objekt sein');
-      if (String(raw.Account?.id) !== account || String(raw.Server?.uuid) !== server)
+      const received = String(raw.Account?.id);
+      const accountMatches =
+        received === account ||
+        (received === '1' &&
+          String(raw.Server?.uuid) === server &&
+          (await historyAccount().catch(() => '')) === received);
+      if (!accountMatches || String(raw.Server?.uuid) !== server)
         return respond(
           403,
           'Webhook abgewiesen: Account-ID oder Server-UUID stimmt nicht ï¿½berein',
           undefined,
           {
-            accountMatches: String(raw.Account?.id) === account,
+            accountMatches,
             serverMatches: String(raw.Server?.uuid) === server,
             receivedAccountId: raw.Account?.id,
             receivedServerUuid: raw.Server?.uuid,

@@ -1,3 +1,4 @@
+import { historyAccount } from './plex-connection';
 import { isDemo } from './demo-mode';
 import { logEvent } from './logging';
 import { pool } from './db';
@@ -213,27 +214,30 @@ export async function processPlexScan(payload: { manual?: boolean; preview?: boo
       'Keine ausgewählte Film- oder Serienbibliothek verfügbar. Bitte die Bibliotheksauswahl prüfen; der Bestand bleibt unverändert.',
     );
   const { entries, incompleteSeries } = await readScanEntries(sections, automatic, read);
-  const accountId = await getSetting('PLEX_ACCOUNT_ID');
-  const previousHistorySync = Number(await getSetting('PLEX_HISTORY_SYNCED_AT'));
+  let accountId = '';
   const historyStartedAt = Math.floor(Date.now() / 1000);
-  const historyPath = new URLSearchParams({
-    ...(accountId ? { accountID: accountId } : {}),
-    sort: 'viewedAt:asc',
-    ...(Number.isSafeInteger(previousHistorySync) && previousHistorySync > 0
-      ? { viewedAt: `>=${Math.max(1, previousHistorySync - 300)}` }
-      : {}),
-  });
   let history: Metadata[] = [];
   let historyComplete = false;
-  if (accountId)
-    try {
+  try {
+    accountId = await historyAccount();
+    const previousHistorySync = Number(await getSetting('PLEX_HISTORY_SYNCED_AT'));
+
+    const historyPath = new URLSearchParams({
+      ...(accountId ? { accountID: accountId } : {}),
+      sort: 'viewedAt:asc',
+      ...(Number.isSafeInteger(previousHistorySync) && previousHistorySync > 0
+        ? { 'viewedAt>': String(Math.max(1, previousHistorySync - 300)) }
+        : {}),
+    });
+    if (accountId) {
       history = await plexList(`/status/sessions/history/all?${historyPath}`, read, true);
       historyComplete = true;
-    } catch (error) {
-      await logEvent('warn', 'plex-scan', 'Plex-Wiedergabehistorie konnte nicht abgeglichen werden', {
-        error,
-      });
     }
+  } catch (error) {
+    await logEvent('warn', 'plex-scan', 'Plex-Wiedergabehistorie konnte nicht abgeglichen werden', {
+      error,
+    });
+  }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
