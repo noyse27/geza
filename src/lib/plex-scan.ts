@@ -1,4 +1,5 @@
 import { historyAccount } from './plex-connection';
+import { plexHistoryPath } from './plex-history';
 import { isDemo } from './demo-mode';
 import { logEvent } from './logging';
 import { pool } from './db';
@@ -222,15 +223,14 @@ export async function processPlexScan(payload: { manual?: boolean; preview?: boo
     accountId = await historyAccount();
     const previousHistorySync = Number(await getSetting('PLEX_HISTORY_SYNCED_AT'));
 
-    const historyPath = new URLSearchParams({
-      ...(accountId ? { accountID: accountId } : {}),
-      sort: 'viewedAt:asc',
-      ...(Number.isSafeInteger(previousHistorySync) && previousHistorySync > 0
-        ? { 'viewedAt>': String(Math.max(1, previousHistorySync - 300)) }
-        : {}),
-    });
+    const historyPath = plexHistoryPath(
+      accountId,
+      Number.isSafeInteger(previousHistorySync) && previousHistorySync > 0
+        ? Math.max(1, previousHistorySync - 300)
+        : undefined,
+    );
     if (accountId) {
-      history = await plexList(`/status/sessions/history/all?${historyPath}`, read, true);
+      history = await plexList(historyPath, read, true);
       historyComplete = true;
     }
   } catch (error) {
