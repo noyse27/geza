@@ -1,4 +1,5 @@
 import { historyAccount } from './plex-connection';
+import { plexHistoryPath } from './plex-history';
 import { query } from './db';
 import { logEvent } from './logging';
 import { getSetting, setSetting } from './settings';
@@ -74,14 +75,9 @@ export async function processPlexSync() {
 }
 
 async function syncViews(accountId: string, since: number) {
-  const params = new URLSearchParams({
-    accountID: accountId,
-    sort: 'viewedAt:asc',
-    'viewedAt>': String(since),
-  });
   let added = 0;
   let failed = 0;
-  for await (const page of pages(`/status/sessions/history/all?${params}`, 'plex-sync-history'))
+  for await (const page of pages(plexHistoryPath(accountId, since), 'plex-sync-history'))
     for (const entry of page) {
       const viewedAt = Number(entry.viewedAt);
       if (!entry.ratingKey || !['movie', 'episode'].includes(entry.type)) continue;
