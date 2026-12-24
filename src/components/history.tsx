@@ -28,7 +28,7 @@ export function HistoryBrowser({
   const loadedAt = useRef(Date.now());
   const key = params.toString();
   useEffect(() => {
-    const stored = sessionStorage.getItem('history:' + key);
+    const stored = sessionStorage.getItem('history:v2:' + key);
     const invalidatedAt = Number(sessionStorage.getItem('history:invalidated') || 0);
     if (stored) {
       try {
@@ -52,7 +52,7 @@ export function HistoryBrowser({
       try {
         if (Number(sessionStorage.getItem('history:invalidated') || 0) > loadedAt.current) return;
         sessionStorage.setItem(
-          'history:' + key,
+          'history:v2:' + key,
           JSON.stringify({ result, scroll: scrollPosition.current, savedAt: Date.now() }),
         );
       } catch {

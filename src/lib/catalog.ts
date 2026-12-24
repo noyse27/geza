@@ -1,3 +1,4 @@
+import { visibleWatch } from './plex-history';
 import { query } from './db';
 import type { Media, SearchGroup, SearchResult, SearchScope, UniversalSearchResult } from './types';
 export const publicColumns = `m.id,m.kind,m.title,m.original_title,m.year,m.parent_id,m.season,m.episode,m.ids,m.summary,m.countries,m.genres,m.directors,m.actors,m.certification,m.runtime,m.poster,m.updated_at,p.title AS parent_title,p.year AS parent_year`;
@@ -173,7 +174,7 @@ export async function history(params: URLSearchParams, admin = false, limit = 50
     values.push(v);
     return `$${values.length}`;
   };
-  const filters = ['w.watched_at IS NOT NULL'];
+  const filters = ['w.watched_at IS NOT NULL', visibleWatch];
   if (!admin)
     filters.push(
       '(r.rating IS NOT NULL OR EXISTS(SELECT 1 FROM reviews rv WHERE rv.media_id=m.id AND rv.is_public))',
@@ -213,6 +214,6 @@ export async function history(params: URLSearchParams, admin = false, limit = 50
 }
 export async function months(type: string, admin = false, reviewsOnly = false) {
   return query(
-    `SELECT to_char(w.watched_at AT TIME ZONE 'Europe/Berlin','YYYY-MM') AS month,count(*)::integer AS count FROM watches w JOIN media m ON m.id=w.media_id LEFT JOIN ratings r ON r.media_id=m.id WHERE w.watched_at IS NOT NULL ${admin ? '' : 'AND (r.rating IS NOT NULL OR EXISTS(SELECT 1 FROM reviews rv WHERE rv.media_id=m.id AND rv.is_public)) '}${admin && reviewsOnly ? 'AND EXISTS(SELECT 1 FROM reviews rv WHERE rv.media_id=m.id) ' : ''}${type === 'movie' ? "AND m.kind='movie'" : type === 'show' ? "AND m.kind='episode'" : ''} GROUP BY 1 ORDER BY 1 DESC`,
+    `SELECT to_char(w.watched_at AT TIME ZONE 'Europe/Berlin','YYYY-MM') AS month,count(*)::integer AS count FROM watches w JOIN media m ON m.id=w.media_id LEFT JOIN ratings r ON r.media_id=m.id WHERE w.watched_at IS NOT NULL AND ${visibleWatch} ${admin ? '' : 'AND (r.rating IS NOT NULL OR EXISTS(SELECT 1 FROM reviews rv WHERE rv.media_id=m.id AND rv.is_public)) '}${admin && reviewsOnly ? 'AND EXISTS(SELECT 1 FROM reviews rv WHERE rv.media_id=m.id) ' : ''}${type === 'movie' ? "AND m.kind='movie'" : type === 'show' ? "AND m.kind='episode'" : ''} GROUP BY 1 ORDER BY 1 DESC`,
   );
 }
