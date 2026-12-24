@@ -1,5 +1,5 @@
 import { historyAccount } from './plex-connection';
-import { plexHistoryPath } from './plex-history';
+import { nearbyWatch, plexHistoryPath } from './plex-history';
 import { isDemo } from './demo-mode';
 import { logEvent } from './logging';
 import { pool } from './db';
@@ -367,7 +367,8 @@ export async function processPlexScan(payload: { manual?: boolean; preview?: boo
               ) {
                 await client.query(
                   `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated)
-                   VALUES($1,'plex-scan',$2,to_timestamp($3),false)
+                   SELECT $1,'plex-scan',$2,to_timestamp($3),false
+                   WHERE NOT EXISTS(SELECT 1 FROM watches other WHERE ${nearbyWatch('$1', 'to_timestamp($3)')})
                    ON CONFLICT(source,source_id) DO NOTHING`,
                   [eid, `plex-scan:${episode.ratingKey}:${episode.lastViewedAt}`, episode.lastViewedAt],
                 );
@@ -439,6 +440,7 @@ export async function processPlexScan(payload: { manual?: boolean; preview?: boo
         `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated)
          SELECT media_id,'plex-history',source_id,watched_at,false
          FROM jsonb_to_recordset($1::jsonb) AS h(media_id bigint,source_id text,watched_at timestamptz)
+         WHERE NOT EXISTS(SELECT 1 FROM watches other WHERE ${nearbyWatch('h.media_id', 'h.watched_at')})
          ON CONFLICT(source,source_id) DO NOTHING`,
         [JSON.stringify(historyRows.slice(start, start + 1000))],
       );

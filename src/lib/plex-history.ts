@@ -16,3 +16,18 @@ export function plexHistoryPath(accountId: string, since?: number) {
   });
   return `/status/sessions/history/all?${params}`;
 }
+
+// Only pass internal SQL expressions. Match the incremental sync's 15-minute tolerance.
+export function nearbyWatch(media: string, at: string) {
+  return `other.media_id=${media}
+    AND other.watched_at BETWEEN (${at})::timestamptz-interval '15 minutes'
+                             AND (${at})::timestamptz+interval '15 minutes'`;
+}
+
+// A direct entry wins over imported history, then the library's lastViewedAt fallback.
+// Apply before pagination and month aggregation, including for previously imported rows.
+export const visibleWatch = `(w.source NOT IN ('plex-scan','plex-history') OR NOT EXISTS (
+  SELECT 1 FROM watches other WHERE ${nearbyWatch('w.media_id', 'w.watched_at')}
+    AND other.source <> 'plex-scan'
+    AND (w.source='plex-scan' OR other.source <> 'plex-history')
+))`;

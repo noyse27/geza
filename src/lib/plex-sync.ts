@@ -1,5 +1,5 @@
 import { historyAccount } from './plex-connection';
-import { plexHistoryPath } from './plex-history';
+import { nearbyWatch, plexHistoryPath } from './plex-history';
 import { query } from './db';
 import { logEvent } from './logging';
 import { getSetting, setSetting } from './settings';
@@ -22,8 +22,6 @@ export const PLEX_SYNC_INTERVAL_MINUTES = 15;
 const OVERLAP_SECONDS = 300;
 /** First run without a cursor catches up on the last week. */
 const INITIAL_LOOKBACK_SECONDS = 7 * 86400;
-/** A Plex view that is already in Geza (e.g. from a webhook) within this window is not added again. */
-const SAME_VIEW_WINDOW = '15 minutes';
 const PAGE_SIZE = 100;
 
 export async function plexSyncEnabled() {
@@ -96,9 +94,7 @@ async function syncViews(accountId: string, since: number) {
         const inserted = await query(
           `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated)
            SELECT $1,'plex-history',$2,$3,false
-           WHERE NOT EXISTS(SELECT 1 FROM watches WHERE media_id=$1
-             AND watched_at BETWEEN $3::timestamptz-interval '${SAME_VIEW_WINDOW}'
-                                AND $3::timestamptz+interval '${SAME_VIEW_WINDOW}')
+           WHERE NOT EXISTS(SELECT 1 FROM watches other WHERE ${nearbyWatch('$1', '$3')})
            ON CONFLICT(source,source_id) DO NOTHING RETURNING id`,
           [id, sourceId, iso(viewedAt)],
         );
