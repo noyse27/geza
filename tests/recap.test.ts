@@ -40,6 +40,36 @@ test('Titel, Wiedergaben und Vorjahreszeit', () => {
   assert.equal(summarize(2026, [{ ...movie, minutes: 0 }])?.hours, null);
   assert.equal(summarize(2025, [movie]), null);
 });
+test('Cover mischen Filme, Serien und Dokus unabhängig von der Reihenfolge der Sichtungen', () => {
+  const shows = Array.from({ length: 15 }, (_, i) => ({
+    ...episode,
+    series: String(i),
+    poster: 'Serie' + i,
+  }));
+  const films = shows.map((_, i) => ({ ...movie, poster: 'Film' + i }));
+  const docs = films.map((m, i) => ({ ...m, genres: ['Doku'], poster: 'Doku' + i }));
+  const covers = summarize(2026, [...shows, ...films, ...docs])!.covers;
+  assert.deepEqual(covers.slice(0, 4), ['Film0', 'Serie0', 'Doku0', 'Film1']);
+  assert.equal(covers.length, 12);
+  for (const [prefix, count] of [
+    ['Film', 6],
+    ['Serie', 3],
+    ['Doku', 3],
+  ] as const)
+    assert.equal(covers.filter((c) => c.startsWith(prefix)).length, count);
+  assert.equal(summarize(2026, films)!.covers.length, 12);
+  assert.deepEqual(
+    summarize(2026, [
+      episode,
+      { ...episode, poster: 'Staffel1' },
+      { ...episode, poster: 'Staffel2' },
+      { ...movie, poster: 'Film' },
+      { ...movie, poster: 'Film' },
+    ])!.covers,
+    ['Film', 'Staffel1'],
+  );
+});
+
 test('PNG für Feed und Story mit und ohne Cover', async () => {
   const art = await sharp('assets/demo/covers/1.jpg').resize(310, 465).jpeg().toBuffer();
   for (const story of [false, true]) {
