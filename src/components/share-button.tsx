@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 
 type ShareStatus = 'idle' | 'copied' | 'error';
 
-async function copyLink(url: string) {
+export async function copyLink(url: string) {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(url);
     return;

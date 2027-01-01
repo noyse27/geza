@@ -1,10 +1,12 @@
+import { recapYears } from '@/lib/recap';
 import Link from 'next/link';
 import { query } from '@/lib/db';
 import { countryLabel } from '@/lib/countries';
 export const metadata = { title: 'Statistik' };
 export default async function Page() {
-  const [totals, best, worst, genres, countries, monthly, mostViewed, mostReacted, mostCommented] =
+  const [years, totals, best, worst, genres, countries, monthly, mostViewed, mostReacted, mostCommented] =
     await Promise.all([
+      recapYears(),
       query(
         `SELECT count(*)::int AS events,count(DISTINCT m.id) FILTER(WHERE m.kind='movie')::int AS movies,count(*) FILTER(WHERE m.kind='episode')::int AS episodes,COALESCE(sum(m.runtime),0)::int AS minutes,count(*) FILTER(WHERE m.runtime IS NOT NULL)::int AS with_runtime FROM watches w JOIN media m ON m.id=w.media_id WHERE NOT m.rumpel AND NOT m.bucketlist`,
       ),
@@ -54,6 +56,16 @@ export default async function Page() {
         </h1>
         <p>Vorlieben, Entdeckungen und ziemlich viele Filmabende.</p>
       </div>
+      {years.length > 0 && (
+        <nav aria-label="Jahresrückblicke" className="recap-actions">
+          <strong>Meine Jahresrückblicke</strong>
+          {years.map((year) => (
+            <Link className="button" key={year} href={`/recap/${year}`}>
+              {year} ↗
+            </Link>
+          ))}
+        </nav>
+      )}
       <div className="stat-grid">
         {[
           [t.events, 'Anschauereignisse'],
