@@ -39,16 +39,42 @@ type Entry = {
   minutes: number;
   views: number;
 };
+function isDocumentary(row: Entry) {
+  return row.genres?.some((genre) => normalizeGenreToken(genre) === 'Dokumentation');
+}
+
+function selectCovers(movies: Entry[], episodes: Entry[]) {
+  const films: string[] = [],
+    docs: string[] = [],
+    shows: string[] = [];
+  const posters = new Set<string>();
+  const series = new Set<string>();
+  for (const row of [...movies, ...episodes]) {
+    if (!row.poster || posters.has(row.poster)) continue;
+    if (row.kind === 'episode') {
+      if (row.series && series.has(row.series)) continue;
+      if (row.series) series.add(row.series);
+      shows.push(row.poster);
+    } else {
+      (isDocumentary(row) ? docs : films).push(row.poster);
+    }
+    posters.add(row.poster);
+  }
+  // Four columns per row. Keep the mix visible even at the edges of the overlay.
+  const slots = [films, shows, docs, films, shows, films, films, docs, films, docs, shows, films];
+  return slots.flatMap((group) => group.shift() ?? films.shift() ?? docs.shift() ?? shows.shift() ?? []);
+}
+
 export function summarize(year: number, rows: Entry[]) {
   const current = rows.filter((r) => r.year === year);
   if (!current.length) return null;
   const movies = current.filter((r) => r.kind === 'movie');
-  const docs = movies.filter((r) => r.genres?.some((g) => normalizeGenreToken(g) === 'Dokumentation')).length;
+  const docs = movies.filter(isDocumentary).length;
   const episodes = current.filter((r) => r.kind === 'episode');
   const total = (y: number) => rows.reduce((n, r) => n + (r.year === y ? r.minutes : 0), 0);
   const minutes = total(year),
     previous = total(year - 1);
-  const covers = [...new Set(current.flatMap((r) => (r.poster ? [r.poster] : [])))].slice(0, 12);
+  const covers = selectCovers(movies, episodes);
   return {
     year,
     films: movies.length - docs,
