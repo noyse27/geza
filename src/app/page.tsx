@@ -1,3 +1,4 @@
+import { RecapBanner } from '@/components/recap-banner';
 import { Search } from '@/components/search';
 import { query } from '@/lib/db';
 import { publicColumns } from '@/lib/catalog';
@@ -26,6 +27,7 @@ export default async function Page() {
       );
   return (
     <div className="page">
+      <RecapBanner />
       <section className="hero">
         <span className="eyebrow accent">FILM. SERIE. PERSPEKTIVE.</span>
         <h1>

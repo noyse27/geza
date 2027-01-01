@@ -1,3 +1,4 @@
+import { RecapBanner } from '@/components/recap-banner';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { requireAdmin } from '@/lib/auth';
@@ -19,6 +20,7 @@ export default async function Page() {
   return (
     <div className="page">
       <NowPlaying />
+      <RecapBanner personal />
       <section className="hero private-hero">
         <div className="hero-top">
           <span className="eyebrow accent">DEIN PERSÖNLICHES FILMTAGEBUCH</span>
