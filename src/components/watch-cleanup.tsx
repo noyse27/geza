@@ -26,10 +26,12 @@ export function WatchCleanup({ demo }: { demo: boolean }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, token: preview?.token }),
       });
-      const data = await response.json();
-      if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) {
         setPreview(null);
-        setMessage(data.error || 'Anfrage fehlgeschlagen.');
+        setMessage(
+          data?.error || `Unerwartete Serverantwort (HTTP ${response.status}). Bitte erneut suchen.`,
+        );
         return;
       }
       if (action === 'preview') {
@@ -44,7 +46,7 @@ export function WatchCleanup({ demo }: { demo: boolean }) {
       }
     } catch {
       setPreview(null);
-      setMessage('Anfrage fehlgeschlagen. Bitte erneut suchen.');
+      setMessage('Keine Serverantwort erhalten. Bitte das Ergebnis durch eine neue Suche prüfen.');
     } finally {
       setBusy(false);
     }

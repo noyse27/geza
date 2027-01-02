@@ -15,7 +15,10 @@ export async function POST(request: Request) {
   try {
     await client.query('BEGIN');
     const cleanup = body.action === 'cleanup';
-    if (cleanup) await client.query('LOCK TABLE watches IN SHARE ROW EXCLUSIVE MODE');
+    if (cleanup) {
+      await client.query("SET LOCAL lock_timeout='4s'");
+      await client.query('LOCK TABLE watches IN SHARE ROW EXCLUSIVE MODE');
+    }
     const pairs = planDuplicates((await client.query<Watch>(candidates)).rows);
     const token = createHash('sha256').update(JSON.stringify(pairs)).digest('hex');
     if (!cleanup) {
@@ -30,19 +33,30 @@ export async function POST(request: Request) {
       );
     }
     const ids = pairs.map((p) => p.remove.id);
+    // Every affected title retains a watch. Its Rumpelkammer membership cannot change.
+    // Avoid walking the entire series tree for every single deleted episode.
+    await client.query("SET LOCAL geza.skip_rumpel='on'");
     const deleted = await client.query('DELETE FROM watches WHERE id=ANY($1::bigint[])', [ids]);
     if (deleted.rowCount !== ids.length) throw Error('Unvollständige Bereinigung');
     await client.query(
       `SELECT refresh_season_completions(ARRAY(
  SELECT DISTINCT CASE WHEN p.kind='show' THEN p.id ELSE p.parent_id END
  FROM media m JOIN media p ON p.id=m.parent_id WHERE m.kind='episode' AND m.id=ANY($1::bigint[])))`,
-      [pairs.map((p) => p.keep.media_id)],
+      [Array.from(new Set(pairs.map((p) => p.keep.media_id)))],
     );
     await client.query('COMMIT');
     return Response.json({ removed: deleted.rowCount });
   } catch (error) {
     await client.query('ROLLBACK');
-    throw error;
+    const code = (error as { code?: string })?.code;
+    console.error('Fehler bei der Duplikatprüfung', body.action, code);
+    const message =
+      code === '57014'
+        ? 'Zeitlimit der Datenbank überschritten.'
+        : code === '55P03' || code === '40P01'
+          ? 'Die Datenbank ist gerade belegt. Bitte nach dem laufenden Import erneut versuchen.'
+          : 'Datenbankfehler bei der Duplikatprüfung. Bitte Serverprotokoll prüfen.';
+    return Response.json({ error: message }, { status: 503 });
   } finally {
     client.release();
   }
