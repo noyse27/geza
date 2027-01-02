@@ -33,6 +33,7 @@ export type JellyfinSession = {
 };
 export class JellyfinError extends Error {
   status?: number;
+  timedOut = false;
 }
 
 export { PROVIDERS, isJellyfinId, jellyfinProviderIds, normalizeJellyfinId };
@@ -68,6 +69,7 @@ type Options = {
   /** Bulk operations skip the per-request event log; callers report failures themselves. */
   quiet?: boolean;
   purpose?: string;
+  timeoutMs?: number;
 };
 
 export async function jellyfinRequest<T = any>(path: string, options: Options = {}): Promise<T> {
@@ -78,6 +80,8 @@ export async function jellyfinRequest<T = any>(path: string, options: Options = 
   if (url.origin !== new URL(config.url).origin) throw Error('Ungültiger Jellyfin-Pfad');
   for (const [name, value] of Object.entries(options.params || {}))
     if (value !== undefined) url.searchParams.set(name, String(value));
+  const timeoutMs = options.timeoutMs ?? 20_000;
+  const signal = AbortSignal.timeout(timeoutMs);
   const init: RequestInit = {
     method: options.method || 'GET',
     cache: 'no-store',
@@ -86,7 +90,7 @@ export async function jellyfinRequest<T = any>(path: string, options: Options = 
       'X-Emby-Token': config.key,
       Accept: 'application/json',
     },
-    signal: AbortSignal.timeout(20000),
+    signal,
     redirect: 'error',
   };
   try {
@@ -106,25 +110,43 @@ export async function jellyfinRequest<T = any>(path: string, options: Options = 
     const text = await response.text();
     return (text ? JSON.parse(text) : undefined) as T;
   } catch (error) {
+    if (signal.aborted || (error as Error)?.name === 'TimeoutError') {
+      const page = options.params?.startIndex;
+      const detail = page === undefined ? '' : ` ab Index ${page} (Limit ${options.params?.limit})`;
+      const failure = new JellyfinError(
+        `Jellyfin: Zeitüberschreitung nach ${timeoutMs / 1000} s bei ${init.method} ${path} (${options.purpose || 'Anfrage'})${detail}`,
+      );
+      failure.timedOut = true;
+      throw failure;
+    }
     const failure = new JellyfinError((error as Error).message);
     failure.status = Number(/HTTP (\d{3})/.exec(failure.message)?.[1]) || undefined;
     throw failure;
   }
 }
 
-const ITEM_PAGE = 500;
+const ITEM_PAGE = 200;
 async function jellyfinPages(config: JellyfinConfig, params: Params, purpose: string) {
   const items: JellyfinItem[] = [];
-  for (let start = 0; ; start += ITEM_PAGE) {
-    const data = await jellyfinRequest<{ Items?: JellyfinItem[]; TotalRecordCount?: number }>('/Items', {
-      config,
-      purpose,
-      params: { ...params, userId: config.userId, startIndex: start, limit: ITEM_PAGE },
-      quiet: true,
-    });
-    const page = data?.Items || [];
-    items.push(...page);
-    if (page.length < ITEM_PAGE || (data.TotalRecordCount && items.length >= data.TotalRecordCount)) break;
+  let limit = ITEM_PAGE;
+  for (;;) {
+    const startIndex = items.length;
+    try {
+      const data = await jellyfinRequest<{ Items?: JellyfinItem[]; TotalRecordCount?: number }>('/Items', {
+        config,
+        purpose,
+        params: { ...params, userId: config.userId, startIndex, limit },
+        quiet: true,
+        timeoutMs: 60_000,
+      });
+      const page = data?.Items || [];
+      items.push(...page);
+      if (page.length < limit || (data.TotalRecordCount && items.length >= data.TotalRecordCount)) break;
+    } catch (error) {
+      // Retry the same offset once, retaining earlier pages and the smaller limit for this scan.
+      if (!(error instanceof JellyfinError && error.timedOut) || limit !== ITEM_PAGE) throw error;
+      limit = 50;
+    }
   }
   return items;
 }
@@ -135,17 +157,19 @@ export async function jellyfinItemsById(config: JellyfinConfig, ids: string[], p
   const data = await jellyfinRequest<{ Items?: JellyfinItem[] }>('/Items', {
     config,
     purpose,
+    timeoutMs: purpose === 'push-state' ? 60_000 : undefined,
     params: { ids: wanted.join(','), userId: config.userId, recursive: true, fields: 'ProviderIds' },
   });
   return data?.Items || [];
 }
 
-export async function jellyfinEpisodes(config: JellyfinConfig, seriesId: string) {
+export async function jellyfinEpisodes(config: JellyfinConfig, seriesId: string, season?: number) {
   const data = await jellyfinRequest<{ Items?: JellyfinItem[] }>(`/Shows/${seriesId}/Episodes`, {
     config,
     purpose: 'episode-lookup',
     quiet: true,
-    params: { userId: config.userId, isMissing: false },
+    timeoutMs: 60_000,
+    params: { userId: config.userId, isMissing: false, season, enableImages: false },
   });
   return data?.Items || [];
 }
@@ -168,7 +192,14 @@ export async function markJellyfinPlayed(config: JellyfinConfig, itemId: string,
   const date =
     playedAt && Number.isFinite(Date.parse(playedAt)) ? new Date(playedAt).toISOString() : undefined;
   const attempt = async (path: string, params: Params) =>
-    jellyfinRequest(path, { config, method: 'POST', quiet: true, params });
+    jellyfinRequest(path, {
+      config,
+      method: 'POST',
+      quiet: true,
+      params,
+      purpose: 'mark-played',
+      timeoutMs: 60_000,
+    });
   const modern = (datePlayed?: string) =>
     attempt(`/UserPlayedItems/${itemId}`, { userId: config.userId, datePlayed });
   const legacy = (datePlayed?: string) =>

@@ -313,3 +313,42 @@ test('webhook secrets are redacted from logs', () => {
   assert.equal(redact('POST /api/jellyfin/abc123_-XYZ failed'), 'POST /api/jellyfin/[REDACTED] failed');
   assert.equal(redact('/api/plex/abc'), '/api/plex/[REDACTED]');
 });
+
+test('library timeout retries the failed offset with smaller pages and never retries a played POST', async (t) => {
+  const { jellyfinLibrary, invalidateJellyfinLibrary } = await import('../src/lib/jellyfin');
+  const config = { url: 'http://example.invalid', key: 'secret-key', userId: USER };
+  const pages: number[][] = [];
+  let writes = 0;
+  t.after(invalidateJellyfinLibrary);
+  t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
+    if (init.method === 'POST') {
+      writes++;
+      throw new DOMException('timeout', 'TimeoutError');
+    }
+    const start = Number(url.searchParams.get('startIndex'));
+    const limit = Number(url.searchParams.get('limit'));
+    pages.push([start, limit]);
+    if (start === 200 && limit === 200) throw new DOMException('timeout', 'TimeoutError');
+    return Response.json({
+      TotalRecordCount: 251,
+      Items: Array.from({ length: Math.min(limit, 251 - start) }, (_, i) => ({
+        Id: (start + i).toString(16).padStart(32, '0'),
+        Type: 'Movie',
+        ProviderIds: { Tmdb: String(start + i + 1) },
+      })),
+    });
+  });
+  const index = await jellyfinLibrary(config);
+  assert.equal(index.movie.size, 251);
+  assert.deepEqual(pages, [
+    [0, 200],
+    [200, 200],
+    [200, 50],
+    [250, 50],
+  ]);
+  await assert.rejects(
+    markJellyfinPlayed(config, ITEM),
+    /Zeitüberschreitung nach 60 s bei POST .*mark-played/,
+  );
+  assert.equal(writes, 1);
+});
