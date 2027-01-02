@@ -1,3 +1,4 @@
+import { queueJellyfinPush } from './jellyfin-sync';
 import { pool, query } from './db';
 import { getSetting } from './settings';
 import { syncSeriesCatalog } from './series-catalog';
@@ -49,6 +50,7 @@ export async function createManualWatch(
       throw Error('Für diesen Zeitpunkt gibt es schon eine Sichtung (±10 Minuten).');
     if (!root) throw Error('Anschauereignis nicht gefunden.');
     let added = 0;
+    const pushIds = !existingWatchId && ['movie', 'episode'].includes(media.kind) ? [mediaId] : [];
     if (cascade) {
       const result = await client.query(
         `WITH episodes AS (
@@ -63,15 +65,17 @@ export async function createManualWatch(
         SELECT m.id,'geza','cascade:'||$6::text||':'||m.id,$5,false FROM media m JOIN targets t ON t.id=m.id
         WHERE NOT EXISTS(SELECT 1 FROM watches w WHERE w.media_id=m.id)
           AND cardinality(m.seen_sources)=0 AND m.plex_watched IS NOT TRUE
-        ON CONFLICT(source,source_id) DO NOTHING`,
+        ON CONFLICT(source,source_id) DO NOTHING RETURNING media_id`,
         [mediaId, media.kind, media.parent_id, media.season, root.watched_at, root.id],
       );
       added = result.rowCount || 0;
+      for (const row of result.rows) pushIds.push(row.media_id);
     }
     await client.query('SELECT rumpel_refresh($1::bigint[])', [
       [media.kind === 'season' ? media.parent_id : mediaId],
     ]);
     await client.query('COMMIT');
+    await queueJellyfinPush(pushIds);
     await refreshSeasonCompletionsForMedia(mediaId);
     return { added };
   } catch (error) {

@@ -30,7 +30,7 @@ Das Template enthält bewusst nur Kennungen und keine Freitextfelder. Titel, Pro
 ## Weitergabe zwischen Plex und Jellyfin
 
 - **Jellyfin → Plex:** Nach einer neuen Jellyfin-Sichtung wird der Plex-Eintrag als gesehen markiert. Das nutzt die vorhandene Funktion „Gesehen-Status aus Geza in Plex wiederherstellen“ (Admin → Verbindungen) und ist ausgeschaltet, solange diese Option aus ist.
-- **Plex → Jellyfin:** Option „Sichtungen aus Plex in Jellyfin als gesehen markieren“ unter Admin → Jellyfin. Nach einer neuen Plex-Sichtung (Webhook oder Sicherheitsabgleich) markiert Geza den Titel in Jellyfin mit dem Sichtungsdatum, falls er dort noch nicht als gesehen gilt.
+- **Plex → Jellyfin:** Option „Sichtungen aus Geza und Plex in Jellyfin als gesehen markieren“ unter Admin → Jellyfin. Nach einer manuellen Sichtung in Geza oder einer neuen Plex-Sichtung (Webhook, Sicherheitsabgleich oder Bibliotheksscan) markiert Geza den Titel in Jellyfin mit dem Sichtungsdatum, falls er dort noch nicht als gesehen gilt.
 
 Beide Richtungen setzen nur den Status. Eine Markierung, die Geza selbst gesetzt hat, erzeugt in der Gegenrichtung keine weitere Sichtung: Das „als gesehen markiert“-Echo wird nicht als neue Sichtung gezählt, und Plex-Echos der Wiederherstellung werden bereits unterdrückt. „Ungesehen“ wird nie übertragen, und nichts im Tagebuch wird gelöscht.
 

@@ -151,14 +151,14 @@ export function JellyfinAdmin({
               setForm((current) => ({ ...current, JELLYFIN_PUSH_WATCHED: event.target.checked ? '1' : '0' }))
             }
           />
-          Sichtungen aus Plex in Jellyfin als gesehen markieren
+          Sichtungen aus Geza und Plex in Jellyfin als gesehen markieren
         </label>
         <p className="muted small">
-          Neue Plex-Sichtungen werden in Jellyfin als gesehen markiert, sobald Geza sie verarbeitet hat. In
-          die andere Richtung (Jellyfin → Plex) wirkt „Gesehen-Status aus Geza in Plex wiederherstellen“ unter
-          Verbindungen – aktuell <strong>{plexRestoreEnabled ? 'eingeschaltet' : 'ausgeschaltet'}</strong>.
-          Eine solche Markierung setzt nur den Status; Gezas Tagebuch erhält daraus keinen zusätzlichen
-          Eintrag.
+          Neue manuelle Sichtungen und Plex-Sichtungen werden in Jellyfin als gesehen markiert, sobald Geza
+          sie verarbeitet hat. In die andere Richtung (Jellyfin → Plex) wirkt „Gesehen-Status aus Geza in Plex
+          wiederherstellen“ unter Verbindungen – aktuell{' '}
+          <strong>{plexRestoreEnabled ? 'eingeschaltet' : 'ausgeschaltet'}</strong>. Eine solche Markierung
+          setzt nur den Status; Gezas Tagebuch erhält daraus keinen zusätzlichen Eintrag.
         </p>
         <div className="button-row">
           <button className="button primary" disabled={busy || demo}>

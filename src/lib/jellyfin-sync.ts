@@ -63,10 +63,12 @@ export async function processJellyfin(payload: JellyfinJobPayload) {
     title = item.Type === 'Episode' ? `${item.SeriesName || title}: ${title}` : title;
     // A manual mark only counts when Geza does not know the title as seen yet. This also stops the
     // echo of a watched mark that Geza itself pushed to Jellyfin from becoming a second viewing.
-    const inserted = await query(
-      `SELECT record_view($1,'jellyfin',$2,$3,false,$4) AS id`,
-      [media.id, `${config.userId}:${payload.itemId}:${payload.eventId}`, payload.receivedAt, payload.manual],
-    );
+    const inserted = await query(`SELECT record_view($1,'jellyfin',$2,$3,false,$4) AS id`, [
+      media.id,
+      `${config.userId}:${payload.itemId}:${payload.eventId}`,
+      payload.receivedAt,
+      payload.manual,
+    ]);
     if (media.kind === 'episode' && media.parent)
       await query('SELECT refresh_season_completions($1)', [[media.parent]]);
     await queueEnrich(media.id);
@@ -175,20 +177,24 @@ export async function jellyfinPushEnabled() {
   return (await getSetting('JELLYFIN_PUSH_WATCHED')) === '1' && !!(await jellyfinConfig());
 }
 
-/** Plex → Jellyfin: queues a watched mark for a title that has just been seen in Geza. */
-export async function queueJellyfinPush(mediaId: string) {
+/** Queue new viewings after commit, including whole seasons in a single query. */
+export async function queueJellyfinPush(input: string | string[]) {
+  const ids = typeof input === 'string' ? [input] : input;
+  if (!ids.length) return;
   try {
     if (!(await jellyfinPushEnabled())) return;
     await query(
-      `INSERT INTO jobs(kind,dedupe_key,payload) VALUES('jellyfin-push',$1,$2)
+      `INSERT INTO jobs(kind,dedupe_key,payload)
+       SELECT 'jellyfin-push','jellyfin-push:'||id,jsonb_build_object('mediaId',id::text)
+       FROM media WHERE id=ANY($1::bigint[]) AND kind IN ('movie','episode') ORDER BY id
        ON CONFLICT(dedupe_key) DO UPDATE SET status='pending',payload=excluded.payload,available_at=now(),attempts=0,error=NULL
        WHERE jobs.status IN ('done','failed')`,
-      [`jellyfin-push:${mediaId}`, JSON.stringify({ mediaId })],
+      [ids],
     );
   } catch (error) {
-    // The viewing itself is already saved; the nightly comparison can catch up.
+    // The viewing itself is already saved; a manual comparison can catch up.
     await logEvent('warn', 'jellyfin', 'Weitergabe an Jellyfin konnte nicht eingeplant werden', {
-      mediaId,
+      mediaIds: ids.slice(0, 20),
       error,
     });
   }

@@ -228,10 +228,19 @@ try {
     "INSERT INTO media(kind,title,parent_id,season,episode) VALUES('episode','Zweite',$1,1,2) RETURNING id",
     [show.id],
   );
-  await query(
-    "INSERT INTO watches(media_id,source,source_id,watched_at) VALUES($1,'geza','g2','2023-01-01T20:00:00Z')",
-    [ep2.id],
+  const { createManualWatch } = await import('../src/lib/manual-watches');
+  await createManualWatch(String(known.id), '2025-01-02T18:00', false);
+  await createManualWatch(String(show.id), '2025-01-03T18:00', true, undefined, true);
+  const queued = await query("SELECT payload FROM jobs WHERE kind='jellyfin-push'");
+  assert.deepEqual(
+    queued.map((row) => row.payload.mediaId).sort(),
+    [String(known.id), String(ep2.id)].sort(),
   );
+  for (const row of queued) await jf.processJellyfinPush(row.payload);
+  assert.deepEqual(posts.sort(), [`${OLD_MOVIE}@date`, `${EP2}@date`].sort());
+  posts.length = 0;
+  items[OLD_MOVIE].UserData.Played = false;
+  items[EP2].UserData.Played = false;
   await query("INSERT INTO media(kind,title,ids) VALUES('movie','Nur in Geza',$1)", [
     JSON.stringify({ tmdb: '424242' }),
   ]);
