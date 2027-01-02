@@ -133,6 +133,15 @@ test('ratings and published reviews are public; drafts and watch events remain p
     );
     await processPlex({ ...event, eventId: 'repeat-' + suffix });
     assert.equal(
+      Number((await query("SELECT count(*) FROM watches WHERE media_id=$1 AND source='plex'", [id]))[0].count),
+      1,
+    );
+    await processPlex({
+      ...event,
+      eventId: 'rewatch-' + suffix,
+      metadata: { ...metadata, lastViewedAt: metadata.lastViewedAt - 601 },
+    });
+    assert.equal(
       Number(
         (await query("SELECT count(*) FROM watches WHERE media_id=$1 AND source='plex'", [id]))[0].count,
       ),

@@ -21,9 +21,6 @@ import {
   type LibraryIndex,
 } from './jellyfin';
 
-/** A Jellyfin view that is already in Geza (e.g. from Plex) within this window is not added again. */
-const SAME_VIEW_WINDOW = '15 minutes';
-
 export type JellyfinJobPayload = {
   event: 'PlaybackStop' | 'UserDataSaved';
   itemId: string;
@@ -67,12 +64,7 @@ export async function processJellyfin(payload: JellyfinJobPayload) {
     // A manual mark only counts when Geza does not know the title as seen yet. This also stops the
     // echo of a watched mark that Geza itself pushed to Jellyfin from becoming a second viewing.
     const inserted = await query(
-      `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated)
-       SELECT $1,'jellyfin',$2,$3,false
-       WHERE NOT EXISTS(SELECT 1 FROM watches WHERE media_id=$1 AND (
-           $4::boolean OR watched_at BETWEEN $3::timestamptz-interval '${SAME_VIEW_WINDOW}'
-                                         AND $3::timestamptz+interval '${SAME_VIEW_WINDOW}'))
-       ON CONFLICT(source,source_id) DO NOTHING RETURNING id`,
+      `SELECT record_view($1,'jellyfin',$2,$3,false,$4) AS id`,
       [media.id, `${config.userId}:${payload.itemId}:${payload.eventId}`, payload.receivedAt, payload.manual],
     );
     if (media.kind === 'episode' && media.parent)

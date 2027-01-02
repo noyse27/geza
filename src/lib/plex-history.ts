@@ -17,11 +17,12 @@ export function plexHistoryPath(accountId: string, since?: number) {
   return `/status/sessions/history/all?${params}`;
 }
 
-// Only pass internal SQL expressions. Match the incremental sync's 15-minute tolerance.
+// Only pass internal SQL expressions. Match record_view.
 export function nearbyWatch(media: string, at: string) {
   return `other.media_id=${media}
-    AND other.watched_at BETWEEN (${at})::timestamptz-interval '15 minutes'
-                             AND (${at})::timestamptz+interval '15 minutes'`;
+    AND other.watched_at BETWEEN (${at})::timestamptz-interval '10 minutes'
+                             AND (${at})::timestamptz+interval '10 minutes'
+    AND (other.watched_at AT TIME ZONE 'Europe/Berlin')::date=((${at})::timestamptz AT TIME ZONE 'Europe/Berlin')::date`;
 }
 
 // A direct entry wins over imported history, then the library's lastViewedAt fallback.

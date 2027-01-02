@@ -364,10 +364,7 @@ export async function POST(req: Request) {
         throw Error('Kein Anschauzeitpunkt in Plex gefunden.');
       const at = date.toISOString();
       const added = await query(
-        `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated)
-         SELECT $1,'plex',$2,$3,false
-         WHERE NOT EXISTS(SELECT 1 FROM watches WHERE media_id=$1 AND watched_at=$3::timestamptz)
-         ON CONFLICT(source,source_id) DO NOTHING RETURNING id`,
+        `SELECT record_view($1,'plex',$2,$3,false) AS id`,
         [mediaId, `manual-sync:${mediaId}:${timestamp}`, at],
       );
       await refreshSeasonCompletionsForMedia(mediaId);

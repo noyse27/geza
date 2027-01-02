@@ -1,5 +1,5 @@
 import { historyAccount } from './plex-connection';
-import { nearbyWatch, plexHistoryPath } from './plex-history';
+import { plexHistoryPath } from './plex-history';
 import { query } from './db';
 import { logEvent } from './logging';
 import { getSetting, setSetting } from './settings';
@@ -92,10 +92,7 @@ async function syncViews(accountId: string, since: number) {
           ? String(entry.historyKey)
           : `${entry.accountID || accountId}:${entry.ratingKey}:${viewedAt}`;
         const inserted = await query(
-          `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated)
-           SELECT $1,'plex-history',$2,$3,false
-           WHERE NOT EXISTS(SELECT 1 FROM watches other WHERE ${nearbyWatch('$1', '$3')})
-           ON CONFLICT(source,source_id) DO NOTHING RETURNING id`,
+          `SELECT record_view($1,'plex-history',$2,$3,false) AS id`,
           [id, sourceId, iso(viewedAt)],
         );
         if (!inserted.length) continue;
