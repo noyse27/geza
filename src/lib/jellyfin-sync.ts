@@ -161,7 +161,11 @@ async function locate(config: JellyfinConfig, target: Target, context: Context):
     let episodes = context.episodes.get(entry.id);
     if (!episodes) {
       episodes = new Map();
-      for (const item of await jellyfinEpisodes(config, entry.id)) {
+      for (const item of await jellyfinEpisodes(
+        config,
+        entry.id,
+        context.index ? undefined : target.season,
+      )) {
         if (!Number.isInteger(item.ParentIndexNumber) || !Number.isInteger(item.IndexNumber)) continue;
         const key = `${item.ParentIndexNumber}:${item.IndexNumber}`;
         episodes.set(key, [...(episodes.get(key) || []), { id: item.Id, played: !!item.UserData?.Played }]);
