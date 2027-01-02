@@ -41,11 +41,12 @@ export async function createManualWatch(
         ).rows[0]
       : (
           await client.query(
-            `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated)
-          VALUES($1,'geza',$2,CASE WHEN $3::text IS NULL THEN NULL ELSE $3::timestamp AT TIME ZONE 'Europe/Berlin' END,false) RETURNING *`,
+            `SELECT record_view($1,'geza',$2,$3::timestamp AT TIME ZONE 'Europe/Berlin',false) AS id, $3::timestamp AT TIME ZONE 'Europe/Berlin' AS watched_at`,
             [mediaId, crypto.randomUUID(), watchedAt],
           )
         ).rows[0];
+    if (!root && !existingWatchId)
+      throw Error('Für diesen Zeitpunkt gibt es schon eine Sichtung (±10 Minuten).');
     if (!root) throw Error('Anschauereignis nicht gefunden.');
     let added = 0;
     if (cascade) {

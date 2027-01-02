@@ -231,9 +231,7 @@ export async function importTrakt(
     }
     for (let i = 0; i < history.length; i += 1000)
       await client.query(
-        `INSERT INTO watches(media_id,source,source_id,watched_at,original_watched_at)
-   SELECT media_id,'trakt',source_id,watched_at,original_watched_at FROM jsonb_to_recordset($1::jsonb) AS x(media_id bigint,source_id text,watched_at timestamptz,original_watched_at text)
-   ON CONFLICT(source,source_id) DO NOTHING`,
+        `SELECT record_view(media_id,'trakt',source_id,watched_at,false,false,original_watched_at) FROM jsonb_to_recordset($1::jsonb) AS x(media_id bigint,source_id text,watched_at timestamptz,original_watched_at text)`,
         [JSON.stringify(history.slice(i, i + 1000).map((r) => ({ ...r, media_id: idMap.get(r.key) })))],
       );
     await client.query(

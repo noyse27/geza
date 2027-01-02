@@ -390,7 +390,7 @@ export async function processPlex(payload: {
     const at =
       typeof m.lastViewedAt === 'number' ? watchedTime(new Date(m.lastViewedAt * 1000).toISOString()) : null;
     const inserted = await query(
-      `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated) VALUES($1,'plex',$2,$3,$4) ON CONFLICT(source,source_id) DO NOTHING RETURNING id`,
+      `SELECT record_view($1,'plex',$2,$3,$4) AS id`,
       [id, payload.eventId, at || payload.receivedAt, !at],
     );
     if (m.type === 'episode' && parent) await query('SELECT refresh_season_completions($1)', [[parent]]);

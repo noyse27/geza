@@ -1,3 +1,4 @@
+import { WatchCleanup } from '@/components/watch-cleanup';
 import { isDemo } from '@/lib/demo-mode';
 import { ReviewBoxAdmin } from '@/components/review-box-admin';
 import { reviewModules } from '@/lib/review-modules';
@@ -182,6 +183,9 @@ export default async function Page() {
         }
         library={
           <>
+            <AdminDisclosure title="Wartung Anschauereignisse">
+              <WatchCleanup demo={isDemo()} />
+            </AdminDisclosure>
             <AdminDisclosure title="Wartung Listen">
               <p className="muted">Filmreihen und Speziallisten durchsuchen, ändern oder löschen.</p>
               <div className="button-row">

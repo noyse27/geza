@@ -48,9 +48,10 @@ export async function saveScrobble(input: unknown) {
       source = 'plex';
     }
     const media = (
-      await client.query("SELECT id,kind FROM media WHERE id=$1 AND kind IN ('movie','episode') FOR NO KEY UPDATE", [
-        data.mediaId,
-      ])
+      await client.query(
+        "SELECT id,kind FROM media WHERE id=$1 AND kind IN ('movie','episode') FOR NO KEY UPDATE",
+        [data.mediaId],
+      )
     ).rows[0];
     if (!media) throw Error('Bitte einen vorhandenen Film oder eine Episode auswählen.');
     if (job && job.payload.metadata?.type !== media.kind)
@@ -68,16 +69,15 @@ export async function saveScrobble(input: unknown) {
         'Diese Uhrzeit existiert wegen der Zeitumstellung in Berlin nicht. Bitte Uhrzeit korrigieren.',
       );
     const result = await client.query(
-      `INSERT INTO watches(media_id,source,source_id,watched_at,time_estimated)
-       VALUES($1,$2,$3,$4::timestamp AT TIME ZONE 'Europe/Berlin',$5)
-       ON CONFLICT(source,source_id) DO NOTHING RETURNING id`,
+      `SELECT record_view($1,$2,$3,$4::timestamp AT TIME ZONE 'Europe/Berlin',$5) AS id`,
       [data.mediaId, source, eventId, local, !data.time],
     );
     if (!result.rowCount) {
       const existing = (
         await client.query('SELECT media_id FROM watches WHERE source=$1 AND source_id=$2', [source, eventId])
       ).rows[0];
-      if (existing?.media_id !== data.mediaId)
+      if (!existing && !job) throw Error('Für diesen Zeitpunkt gibt es schon eine Sichtung (±10 Minuten).');
+      if (existing && existing.media_id !== data.mediaId)
         throw Error('Dieses Ereignis ist bereits einem anderen Titel zugeordnet.');
     }
     if (job)
