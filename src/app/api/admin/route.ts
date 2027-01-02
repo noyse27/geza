@@ -1,3 +1,4 @@
+import { queueJellyfinPush } from '@/lib/jellyfin-sync';
 import { isDemo, demoBlocked } from '@/lib/demo-mode';
 import { isAdmin, validOrigin } from '@/lib/auth';
 import { query, pool } from '@/lib/db';
@@ -363,10 +364,12 @@ export async function POST(req: Request) {
       if (!Number.isFinite(timestamp) || timestamp <= 0 || !Number.isFinite(date.getTime()))
         throw Error('Kein Anschauzeitpunkt in Plex gefunden.');
       const at = date.toISOString();
-      const added = await query(
-        `SELECT record_view($1,'plex',$2,$3,false) AS id`,
-        [mediaId, `manual-sync:${mediaId}:${timestamp}`, at],
-      );
+      const added = await query(`SELECT record_view($1,'plex',$2,$3,false) AS id`, [
+        mediaId,
+        `manual-sync:${mediaId}:${timestamp}`,
+        at,
+      ]);
+      if (added.length) await queueJellyfinPush(mediaId);
       await refreshSeasonCompletionsForMedia(mediaId);
       return Response.json({ added: added.length > 0 }, { headers: { 'Cache-Control': 'no-store' } });
     } else if (body.action === 'watch') {

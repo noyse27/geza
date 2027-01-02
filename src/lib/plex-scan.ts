@@ -1,3 +1,4 @@
+import { queueJellyfinPush } from './jellyfin-sync';
 import { historyAccount } from './plex-connection';
 import { plexHistoryPath } from './plex-history';
 import { isDemo } from './demo-mode';
@@ -245,8 +246,10 @@ export async function processPlexScan(payload: { manual?: boolean; preview?: boo
     await client.query('SELECT pg_advisory_xact_lock(729383)');
     await client.query("SET LOCAL geza.skip_rumpel='on'");
     const merge = await prepareMetadataMerge(client);
-    const before = (await client.query('SELECT id,title,kind,bucketlist,rumpel,assignment_reason FROM media'))
-      .rows;
+    const pushIds = new Set<string>();
+    const before = (
+      await client.query('SELECT id,title,kind,bucketlist,rumpel,assignment_reason,plex_watched FROM media')
+    ).rows;
     const tombstones = await loadTombstones(client);
     const matches = new Map<string, { libraries: Set<string>; watched: boolean; automatic: boolean }>();
     let skipped = 0;
@@ -365,10 +368,11 @@ export async function processPlexScan(payload: { manual?: boolean; preview?: boo
                 typeof episode.lastViewedAt === 'number' &&
                 Number.isFinite(episode.lastViewedAt)
               ) {
-                await client.query(
+                const inserted = await client.query(
                   `SELECT record_view($1,'plex-scan',$2,to_timestamp($3),false)`,
                   [eid, `plex-scan:${episode.ratingKey}:${episode.lastViewedAt}`, episode.lastViewedAt],
                 );
+                if (inserted.rowCount) pushIds.add(eid);
               }
               if (await queuePlexRestore(client, restoreContext, eid, episode)) watchedRestores++;
             }
@@ -432,11 +436,13 @@ export async function processPlexScan(payload: { manual?: boolean; preview?: boo
         { media_id: mediaId, source_id: sourceId, watched_at: new Date(viewedAt * 1000).toISOString() },
       ];
     });
-    for (let start = 0; start < historyRows.length; start += 1000)
-      await client.query(
-        `SELECT record_view(media_id,'plex-history',source_id,watched_at,false) FROM jsonb_to_recordset($1::jsonb) AS h(media_id bigint,source_id text,watched_at timestamptz)`,
+    for (let start = 0; start < historyRows.length; start += 1000) {
+      const inserted = await client.query(
+        `SELECT media_id,record_view(media_id,'plex-history',source_id,watched_at,false) FROM jsonb_to_recordset($1::jsonb) AS h(media_id bigint,source_id text,watched_at timestamptz)`,
         [JSON.stringify(historyRows.slice(start, start + 1000))],
       );
+      for (const row of inserted.rows) pushIds.add(row.media_id);
+    }
     // Absence is not an unwatched event: retain known seen evidence for missing items.
     const protectedIds = new Set<string>(
       (
@@ -564,6 +570,10 @@ export async function processPlexScan(payload: { manual?: boolean; preview?: boo
         [[...matches.keys()]],
       );
       await client.query('COMMIT');
+      for (const [id, match] of matches) {
+        if (match.watched && !old.get(id)?.plex_watched && !protectedIds.has(id)) pushIds.add(id);
+      }
+      await queueJellyfinPush([...pushIds]);
       if (historyComplete)
         await setSetting('PLEX_HISTORY_SYNCED_AT', String(historyStartedAt)).catch((error) =>
           logEvent(

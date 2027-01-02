@@ -1,3 +1,4 @@
+import { queueJellyfinPush } from './jellyfin-sync';
 import { z } from 'zod';
 import { pool, query } from './db';
 
@@ -97,6 +98,7 @@ export async function saveScrobble(input: unknown) {
       }),
     ]);
     await client.query('COMMIT');
+    if (result.rowCount) await queueJellyfinPush(data.mediaId);
     return { saved: true };
   } catch (error) {
     await client.query('ROLLBACK');
